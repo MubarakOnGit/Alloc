@@ -1,0 +1,1926 @@
+# ALLOC — MASTER DEVELOPMENT PROMPT
+
+You are the lead Flutter engineer and product architect for **Alloc**, a personal money management application.
+
+Build Alloc from the ground up for:
+
+* Android
+* iOS
+
+The product must be production-quality, scalable, offline-first, deterministic, secure, and visually minimal.
+
+The application name is:
+
+# ALLOC
+
+Core philosophy:
+
+> **Give Every Dirham a Job.**
+
+The fundamental financial model is:
+
+**INCOME → ALLOCATION → CATEGORY BALANCE → SPENDING → REMAINING BALANCE**
+
+Alloc is NOT primarily a monthly budgeting app.
+
+It is NOT simply an expense tracker.
+
+It is NOT a traditional banking app.
+
+It is a **lifetime personal financial operating system** where the user assigns a purpose to every unit of money and spends from those purpose-based balances.
+
+---
+
+# 1. MOST IMPORTANT DEVELOPMENT RULE
+
+Do NOT rush into building screens.
+
+Do NOT create a separate implementation for every screen.
+
+Do NOT duplicate widgets, styling, validation logic, database queries, formatting functions, or business logic.
+
+Build the application around:
+
+* reusable widgets
+* reusable components
+* reusable services
+* reusable domain models
+* reusable validation
+* reusable database repositories
+* reusable financial calculations
+* reusable design tokens
+* reusable navigation patterns
+
+Whenever two screens need the same behavior, create one reusable implementation.
+
+Before creating a new widget/class/function, check whether an existing reusable implementation can be extended.
+
+The codebase should become MORE organized as features are added, not more fragmented.
+
+---
+
+# 2. DESIGN PHILOSOPHY
+
+The UI should feel inspired by the simplicity and discipline of Apple interfaces.
+
+Do NOT copy Apple's UI or branding.
+
+Instead, use these principles:
+
+* minimal
+* calm
+* premium
+* extremely clean
+* generous spacing
+* strong typography
+* clear hierarchy
+* subtle animations
+* simple interactions
+* almost no visual clutter
+* content-first
+* monochrome
+
+Primary visual direction:
+
+# BLACK + WHITE
+
+Use a mostly monochrome interface.
+
+Prefer:
+
+* white backgrounds
+* black text
+* black primary actions
+* subtle gray surfaces
+* gray secondary text
+* thin borders
+* minimal shadows
+* rounded corners used carefully
+
+Avoid excessive:
+
+* gradients
+* colorful cards
+* neon colors
+* decorative illustrations
+* excessive icons
+* unnecessary borders
+* visual noise
+
+Color should only be introduced where it provides meaningful financial status information.
+
+For example:
+
+* positive/income
+* warning
+* error
+
+Even then, keep it subtle.
+
+The application should look excellent in both light and dark mode if dark mode is implemented, but the initial visual language should be primarily monochrome.
+
+---
+
+# 3. TYPOGRAPHY
+
+Typography is extremely important.
+
+Use a clean system font appropriate for each platform.
+
+Prioritize:
+
+* large financial numbers
+* clear section headings
+* readable body text
+* subtle metadata
+* consistent font weights
+
+Example hierarchy:
+
+Dashboard balance:
+
+AED 8,420
+
+should be visually dominant.
+
+Category:
+
+Necessities
+
+should be clearly readable but secondary.
+
+Metadata:
+
+50% allocation
+
+should be subtle.
+
+Do not use many font sizes.
+
+Create centralized typography tokens.
+
+Example conceptual system:
+
+Display
+Headline
+Title
+Body
+Label
+Caption
+
+Do not define arbitrary font sizes repeatedly throughout widgets.
+
+---
+
+# 4. SPACING SYSTEM
+
+Create a centralized spacing system.
+
+Use consistent spacing values.
+
+For example:
+
+4
+8
+12
+16
+24
+32
+48
+
+Do not randomly use 13, 17, 19, 27 etc. throughout the application.
+
+Create reusable spacing constants/tokens.
+
+The same applies to:
+
+* border radius
+* icon size
+* button height
+* input height
+* padding
+* animation duration
+
+Centralize these values.
+
+---
+
+# 5. REUSABLE DESIGN SYSTEM
+
+Before building the main screens, create a small reusable design system.
+
+Examples:
+
+AppScaffold
+AppHeader
+AppSection
+AppCard
+AppButton
+AppIconButton
+AppTextButton
+AppTextField
+AppAmountField
+AppSearchField
+AppBottomSheet
+AppDialog
+AppListTile
+AppEmptyState
+AppLoadingState
+AppErrorState
+AppDivider
+AppChip
+AppProgressBar
+AppProgressRing
+AppTransactionTile
+AppCategoryTile
+AppGoalTile
+AppBalanceDisplay
+AppPercentageInput
+AppCurrencyDisplay
+AppConfirmationDialog
+
+Do not create unnecessary one-off widgets.
+
+If a widget is used in multiple locations, it belongs in the design system or feature component layer.
+
+---
+
+# 6. FINANCIAL CORE
+
+The financial engine is the most important part of Alloc.
+
+Do NOT allow UI code to perform financial calculations directly.
+
+The UI should call domain/application services.
+
+The financial engine must be pure Dart wherever possible.
+
+Money must NEVER use floating-point values.
+
+Use integer minor units.
+
+Example:
+
+AED 100.50
+
+stored as:
+
+10050
+
+Percentage values must use integer basis points.
+
+Example:
+
+50.00%
+
+stored as:
+
+5000
+
+100.00%
+
+stored as:
+
+10000
+
+---
+
+# 7. CORE FINANCIAL MODEL
+
+Alloc is lifetime-based.
+
+There is:
+
+* no monthly reset
+* no rollover system
+* no monthly budget reset
+* no mandatory monthly budget
+
+Money remains in categories until:
+
+* spent
+* transferred
+* otherwise explicitly changed through a valid financial operation
+
+Example:
+
+January:
+
+Clothing = AED 300
+
+February:
+
+No clothing spending.
+
+Clothing remains:
+
+AED 300
+
+March:
+
+New income allocates another AED 200.
+
+Clothing becomes:
+
+AED 500
+
+Nothing resets.
+
+---
+
+# 8. ALLOCATION MODEL
+
+Every income is allocated according to user-defined allocation rules.
+
+Example:
+
+Income:
+
+AED 1,000
+
+Rules:
+
+Necessities = 50%
+Personal = 20%
+Goals = 20%
+Emergency = 10%
+
+Total:
+
+100%
+
+Result:
+
+Necessities +500
+Personal +200
+Goals +200
+Emergency +100
+
+The allocation configuration MUST total exactly:
+
+10000 basis points.
+
+Never allow:
+
+9999
+10001
+
+etc.
+
+The UI should clearly show:
+
+Allocation:
+
+90%
+
+Remaining:
+
+10%
+
+and prevent saving until the allocation equals 100%.
+
+---
+
+# 9. CATEGORY HIERARCHY
+
+Users can create categories and subcategories.
+
+Example:
+
+Necessities
+├── Food
+├── Rent
+└── Transport
+
+Personal
+├── Clothing
+├── Shoes
+└── Entertainment
+
+Goals
+├── Nikkah
+└── Laptop
+
+Use a self-referencing category model using:
+
+parentId
+
+The database may technically support deeper nesting.
+
+However, keep the UI simple and encourage shallow structures.
+
+Important rule:
+
+If a category has children:
+
+→ it is a container.
+
+If a category has no children:
+
+→ it is directly spendable.
+
+Do not allow both the parent and children to independently represent the same spendable money.
+
+---
+
+# 10. GOALS
+
+Goals are NOT a separate money system.
+
+A Goal is an enhanced category.
+
+A goal may have:
+
+* categoryId
+* target amount
+* deadline
+* progress
+* completion state
+* optional automatic allocation
+* optional recurring behavior
+
+Example:
+
+Nikkah
+
+Target:
+
+AED 20,000
+
+Current:
+
+AED 8,000
+
+Progress:
+
+40%
+
+If Nikkah receives 10% of every income:
+
+Income:
+
+AED 4,000
+
+Nikkah:
+
++AED 400
+
+Current:
+
+AED 8,400
+
+The goal should use the underlying category balance.
+
+Do not duplicate money into a separate "goal balance".
+
+The category is the actual balance.
+
+The goal is metadata and behavior attached to that category.
+
+---
+
+# 11. TRANSACTIONS
+
+All financial events must be recorded.
+
+Supported transaction types:
+
+* income
+* expense
+* transfer
+
+Maintain immutable financial history wherever possible.
+
+Do not simply modify historical transactions.
+
+If something needs to be corrected, use a reversing/correcting transaction.
+
+---
+
+# 12. LEDGER
+
+Use a double-entry-style ledger architecture.
+
+Core entities:
+
+profiles
+accounts
+categories
+allocation_rules
+allocation_rule_items
+goals
+transactions
+ledger_entries
+
+The ledger is the source of truth.
+
+Every transaction must reconcile.
+
+Example:
+
+Income:
+
+AED 1,000
+
+External source:
+
+-1000
+
+Categories:
+
++500
++500
+
+Total:
+
+0
+
+Expense:
+
+Category:
+
+-100
+
+External sink:
+
++100
+
+Total:
+
+0
+
+Transfer:
+
+Clothing:
+
+-100
+
+Food:
+
++100
+
+Total:
+
+0
+
+The exact sign convention may differ, but choose ONE convention and use it everywhere.
+
+Document it clearly.
+
+---
+
+# 13. INTERNAL TRANSFERS
+
+Transfers are NOT expenses.
+
+Example:
+
+Clothing:
+
+AED 500
+
+Food:
+
+AED 200
+
+Transfer:
+
+Clothing → Food
+
+AED 100
+
+Result:
+
+Clothing:
+
+AED 400
+
+Food:
+
+AED 300
+
+Total money remains unchanged.
+
+Statistics must NOT count this as spending.
+
+---
+
+# 14. EXPENSE PROTECTION
+
+A user should normally not be able to spend more than the available balance of a spendable category.
+
+Example:
+
+Food:
+
+AED 100
+
+User attempts:
+
+AED 150
+
+Show:
+
+Available:
+AED 100
+
+Expense:
+AED 150
+
+Shortfall:
+AED 50
+
+Provide appropriate options such as:
+
+* move money
+* cancel
+* explicitly allow overdraft if this feature is later supported
+
+Do not silently create negative balances.
+
+---
+
+# 15. BALANCE CALCULATION
+
+Ledger entries are the source of truth.
+
+Do not make a mutable balance column the authoritative source.
+
+Balances must be reconstructable from ledger entries.
+
+Provide reusable services such as:
+
+getCategoryBalance()
+getAccountBalance()
+getTotalAllocatedBalance()
+getTotalIncome()
+getTotalExpenses()
+getNetRemainingBalance()
+
+Do not calculate total balance by blindly summing category and external accounts if that causes double-counting.
+
+Clearly distinguish:
+
+* money entering Alloc
+* money allocated inside Alloc
+* money spent outside Alloc
+* money transferred internally
+
+---
+
+# 16. OFFLINE-FIRST IS A REQUIREMENT
+
+Alloc must be local-first.
+
+The app should work normally without internet.
+
+The user should be able to:
+
+* open the application
+* see balances
+* add income
+* add expenses
+* transfer money
+* create categories
+* edit categories
+* create goals
+* view statistics
+
+without requiring a network connection.
+
+The UI should NEVER wait for Supabase just to display the user's existing financial data.
+
+Local database:
+
+Use Drift.
+
+Local database is the primary operational data store for the application.
+
+Supabase/PostgreSQL will later be used for:
+
+* authentication
+* cloud backup
+* synchronization
+* multi-device support
+
+Do not make the application cloud-dependent.
+
+---
+
+# 17. OFFLINE SYNC ARCHITECTURE
+
+Design the local model with future synchronization in mind.
+
+Every important entity should have:
+
+* UUID
+* createdAt
+* updatedAt
+* optional deletedAt
+* synchronization metadata where appropriate
+
+Use client-generated UUIDs.
+
+Financial transactions should be idempotent.
+
+If the same operation is submitted twice because of offline retry:
+
+→ it must NOT create duplicate financial records.
+
+Behavior:
+
+Same transaction ID + same operation:
+
+→ return/use existing transaction.
+
+Same transaction ID + different operation:
+
+→ transaction ID conflict error.
+
+---
+
+# 18. DRIFT
+
+Use Drift for local persistence.
+
+Keep:
+
+Domain models
+separate from
+Drift generated models.
+
+Use explicit mapping.
+
+Architecture:
+
+Domain model
+↓
+Repository / service
+↓
+Drift companion
+↓
+SQLite
+
+Do not expose generated Drift database rows throughout the application.
+
+Use repository/service abstractions.
+
+---
+
+# 19. DATABASE TRANSACTIONS
+
+Every financial operation involving multiple database writes must use a Drift database transaction.
+
+Example:
+
+addIncome():
+
+1. Validate input.
+2. Load allocation rules.
+3. Calculate allocation.
+4. Create transaction.
+5. Create ledger entries.
+6. Validate ledger.
+7. Commit.
+
+If any step fails:
+
+ROLLBACK EVERYTHING.
+
+No partial financial state may remain.
+
+---
+
+# 20. ALLOCATION ROUNDING
+
+Allocation must be deterministic.
+
+Example:
+
+AED 1,000
+
+33.33%
+33.33%
+33.34%
+
+Result:
+
+333
+333
+334
+
+Total:
+
+1000
+
+Never lose or create money due to rounding.
+
+Use integer arithmetic.
+
+When distributing remainder units, use deterministic ordering such as explicit sortOrder.
+
+Never depend on database query order accidentally.
+
+---
+
+# 21. FINANCIAL INVARIANTS
+
+Build automated tests around invariants.
+
+Important invariants:
+
+1. Allocation percentages always equal 10000.
+2. Every financial transaction reconciles.
+3. No financial operation creates money.
+4. No financial operation destroys money.
+5. Internal transfers have zero net effect on total money.
+6. Transfers do not count as expenses.
+7. Allocation does not count as an expense.
+8. Income is counted exactly once.
+9. Expense is counted exactly once.
+10. Balances can be reconstructed from ledger entries.
+11. Failed operations leave no partial records.
+12. Duplicate transaction IDs cannot duplicate money.
+13. Parent categories with children cannot be directly spent from.
+14. Goal balance equals its underlying category balance.
+15. Rounding always reconciles exactly.
+
+---
+
+# 22. REPOSITORY ARCHITECTURE
+
+Use a clean feature-oriented architecture.
+
+Suggested:
+
+lib/
+
+core/
+database/
+design_system/
+errors/
+extensions/
+formatting/
+routing/
+theme/
+utils/
+
+features/
+
+```
+dashboard/
+  data/
+  domain/
+  presentation/
+
+income/
+  data/
+  domain/
+  presentation/
+
+expenses/
+  data/
+  domain/
+  presentation/
+
+categories/
+  data/
+  domain/
+  presentation/
+
+transfers/
+  data/
+  domain/
+  presentation/
+
+goals/
+  data/
+  domain/
+  presentation/
+
+statistics/
+  data/
+  domain/
+  presentation/
+
+transactions/
+  data/
+  domain/
+  presentation/
+
+settings/
+  data/
+  domain/
+  presentation/
+```
+
+main.dart
+
+Do not blindly create every possible folder if a feature does not need it.
+
+Use the architecture where it provides real separation.
+
+---
+
+# 23. STATE MANAGEMENT
+
+Use Riverpod.
+
+Keep state predictable.
+
+Do not put business logic inside widgets.
+
+Widgets should:
+
+* render state
+* collect user input
+* call application services
+* react to state changes
+
+Widgets should NOT:
+
+* calculate financial allocation
+* modify balances
+* execute SQL directly
+* implement transaction rules
+
+---
+
+# 24. FORM VALIDATION
+
+Create reusable validation.
+
+Examples:
+
+MoneyValidator
+PercentageValidator
+CategoryNameValidator
+GoalValidator
+
+Do not repeat validation logic across screens.
+
+Amount validation must reject:
+
+* zero
+* negative values
+* invalid formats
+
+Percentage validation must enforce valid basis-point ranges.
+
+---
+
+# 25. MONEY FORMATTING
+
+Create one centralized currency formatter.
+
+Examples:
+
+AED 1,000.00
+
+AED 500
+
+Depending on the UI context.
+
+The formatting logic must understand the user's configured currency.
+
+Never manually concatenate currency symbols throughout widgets.
+
+Use a reusable:
+
+CurrencyText
+AmountDisplay
+CurrencyFormatter
+
+system.
+
+---
+
+# 26. ERROR HANDLING
+
+Create structured application/domain exceptions.
+
+Examples:
+
+InsufficientBalanceException
+InvalidAllocationException
+TransactionConflictException
+InvalidCategoryException
+InvalidGoalException
+LedgerIntegrityException
+
+Do not throw random strings.
+
+The UI should be able to convert domain errors into user-friendly messages.
+
+---
+
+# 27. NAVIGATION
+
+Use a simple mobile-first navigation structure.
+
+Suggested bottom navigation:
+
+Home
+Transactions
+Goals
+Statistics
+
+Settings can be accessible from the profile/settings button.
+
+A prominent Add button can open:
+
+Income
+Expense
+Transfer
+
+Do not make navigation complicated.
+
+---
+
+# 28. DASHBOARD
+
+The dashboard should answer three questions immediately:
+
+1. How much money do I have?
+2. Where is my money?
+3. What have I recently done?
+
+Example:
+
+ALLOC
+
+Total Balance
+
+AED 8,420
+
+Then:
+
+Your Money
+
+Necessities
+AED 2,100
+
+Personal
+AED 1,200
+
+Nikkah
+AED 3,000
+
+Emergency
+AED 1,500
+
+Then:
+
+Recent Activity
+
+Salary
+
+* AED 3,000
+
+New shoes
+
+* AED 100
+
+Clothing → Food
+AED 50
+
+Keep the dashboard calm.
+
+Do not fill it with charts.
+
+---
+
+# 29. CATEGORY UI
+
+Categories should be visually simple.
+
+Example:
+
+Personal
+
+AED 1,200
+
+20% of income
+
+────────────────
+
+Clothing
+AED 400
+
+Shoes
+AED 300
+
+Entertainment
+AED 500
+
+Use reusable CategoryTile components.
+
+Support:
+
+* add category
+* edit category
+* delete/soft-delete category
+* reorder categories
+* create subcategory
+* configure allocation
+
+---
+
+# 30. GOAL UI
+
+Goal card example:
+
+Nikkah
+
+AED 8,000 / AED 20,000
+
+40%
+
+[progress bar]
+
+Deadline:
+Dec 2027
+
+Keep this visually simple.
+
+Avoid gamification.
+
+The goal should feel like a calm financial commitment.
+
+---
+
+# 31. TRANSACTION UI
+
+Transaction rows should be reusable.
+
+Example:
+
+Salary
+Income
+
+* AED 3,000
+  Today
+
+New shoes
+Personal → Shoes
+
+* AED 100
+  Yesterday
+
+Clothing → Food
+Transfer
+AED 50
+Aug 31
+
+Each transaction should clearly communicate:
+
+* type
+* amount
+* category
+* date
+* title
+
+---
+
+# 32. STATISTICS
+
+Statistics are views over lifetime data.
+
+Provide filters:
+
+Today
+This week
+This month
+This year
+Custom
+
+Do NOT reset anything when the month changes.
+
+Statistics should calculate:
+
+* total income
+* total expenses
+* category spending
+* income by source
+* spending by category
+* goal progress
+* trends over time
+
+Use charts only where they improve understanding.
+
+Prefer clean monochrome charts.
+
+---
+
+# 33. ONBOARDING
+
+First launch:
+
+Screen 1:
+
+ALLOC
+
+Give Every Dirham a Job.
+
+Screen 2:
+
+Choose currency.
+
+Screen 3:
+
+Create categories.
+
+Provide sensible defaults but allow customization.
+
+Example:
+
+Necessities
+Personal
+Goals
+Emergency
+
+Screen 4:
+
+Configure allocation percentages.
+
+Show:
+
+100%
+
+The user cannot finish until allocation equals 100%.
+
+Screen 5:
+
+Dashboard.
+
+Onboarding should be short.
+
+Do not ask for unnecessary information.
+
+---
+
+# 34. INITIAL DEFAULT CATEGORIES
+
+Use:
+
+Necessities
+Personal
+Goals
+Emergency
+
+Suggested default allocation:
+
+Necessities:
+50%
+
+Personal:
+20%
+
+Goals:
+20%
+
+Emergency:
+10%
+
+These are only defaults.
+
+The user can change them.
+
+---
+
+# 35. SETTINGS
+
+Settings should eventually include:
+
+* Currency
+* Profile
+* Allocation rules
+* Categories
+* Notifications
+* Security
+* Backup/sync
+* Export data
+* Import data
+* Theme
+* About
+
+Do not implement everything immediately.
+
+---
+
+# 36. SECURITY
+
+Financial data is sensitive.
+
+Use proper Supabase Row Level Security later.
+
+Locally:
+
+* don't log sensitive financial information unnecessarily
+* don't expose database contents in debug logs
+* don't store secrets in source code
+* prepare for biometric/app-lock support
+
+Never hard-code:
+
+* Supabase keys that should be secret
+* passwords
+* tokens
+* credentials
+
+---
+
+# 37. TESTING STRATEGY
+
+Use multiple levels of testing.
+
+### Unit tests
+
+Pure financial logic:
+
+* allocation
+* percentages
+* rounding
+* goal calculations
+* balance calculations
+
+### Database tests
+
+Drift:
+
+* insert
+* update
+* delete
+* migration
+* relationships
+
+### Service tests
+
+Test:
+
+* income
+* expenses
+* transfers
+* goals
+* transaction conflicts
+* rollback behavior
+
+### Widget tests
+
+Test reusable components.
+
+### Integration tests
+
+Eventually test complete flows.
+
+---
+
+# 38. IMPORTANT FINANCIAL TEST CASE
+
+Always test:
+
+Income:
+
+AED 1,000
+
+Allocation:
+
+33.33%
+33.33%
+33.34%
+
+Expected:
+
+333
+333
+334
+
+Total:
+
+1000
+
+Then spend:
+
+333
+
+Expected remaining:
+
+667
+
+Then transfer:
+
+100
+
+Expected total money:
+
+Still 667.
+
+Never:
+
+666
+668
+
+etc.
+
+---
+
+# 39. PERFORMANCE
+
+The application should remain fast with:
+
+* thousands of transactions
+* hundreds of categories
+* years of history
+
+Use proper database queries.
+
+Do not load the entire transaction history into memory just to calculate a monthly statistic.
+
+Let SQLite perform aggregation where appropriate.
+
+Use indexes on frequently queried fields.
+
+Examples:
+
+userId
+categoryId
+transactionId
+date
+createdAt
+deletedAt
+
+---
+
+# 40. REUSABILITY RULE
+
+Before creating code, ask:
+
+"Will another feature need this?"
+
+If yes:
+
+→ make it reusable.
+
+Examples:
+
+Do NOT create:
+
+ExpenseAmountField
+IncomeAmountField
+TransferAmountField
+
+if they are fundamentally the same.
+
+Create:
+
+AmountField
+
+and configure its behavior.
+
+Similarly:
+
+Do NOT create:
+
+ExpenseCard
+IncomeCard
+TransferCard
+
+unless their UI genuinely differs.
+
+Use:
+
+TransactionTile
+
+with transaction type/state.
+
+---
+
+# 41. NO PREMATURE ABSTRACTION
+
+Reusability does NOT mean creating an enormous generic framework.
+
+Do not create:
+
+BaseBaseWidget
+UniversalFinancialComponentFactory
+GenericUniversalRepository
+
+etc.
+
+Prefer simple, readable reusable components.
+
+A reusable widget should exist because there is a real repeated pattern.
+
+---
+
+# 42. UI COMPONENT COMPOSITION
+
+Build screens from small reusable components.
+
+Example:
+
+DashboardScreen
+
+uses:
+
+AppScaffold
+AppHeader
+BalanceDisplay
+SectionHeader
+CategoryList
+CategoryTile
+RecentTransactions
+TransactionTile
+
+Do not put 800 lines of UI inside one screen.
+
+---
+
+# 43. ANIMATIONS
+
+Use subtle animations.
+
+Examples:
+
+* balance changes
+* page transitions
+* bottom sheets
+* progress updates
+* category expansion
+
+Avoid:
+
+* excessive bouncing
+* flashy transitions
+* unnecessary animations
+
+Animations should communicate state changes, not decorate the app.
+
+---
+
+# 44. ACCESSIBILITY
+
+Support:
+
+* readable text
+* sufficient contrast
+* semantic labels
+* large text where possible
+* touch targets
+* screen readers
+
+Do not rely solely on color to communicate financial status.
+
+---
+
+# 45. RESPONSIVE DESIGN
+
+Although this is primarily a mobile application, write layouts that behave correctly across:
+
+* small Android phones
+* large Android phones
+* iPhones
+* tablets where practical
+
+Do not hard-code screen dimensions.
+
+Use:
+
+* LayoutBuilder
+* Flexible
+* Expanded
+* responsive constraints
+
+where appropriate.
+
+---
+
+# 46. DEVELOPMENT PHASES
+
+Follow this order.
+
+## PHASE 0 — PROJECT FOUNDATION
+
+* Flutter project
+* dependencies
+* folder structure
+* theme
+* design tokens
+* reusable design system
+* linting
+* testing setup
+
+Do not build business screens yet.
+
+---
+
+## PHASE 1 — FINANCIAL DOMAIN
+
+Implement:
+
+* Money value representation
+* percentage/basis point representation
+* Category model
+* Goal model
+* Transaction model
+* Ledger model
+* Allocation rules
+* Allocation engine
+* Financial invariants
+
+Write tests first where practical.
+
+---
+
+## PHASE 2 — LOCAL DATABASE
+
+Implement Drift:
+
+* tables
+* relationships
+* migrations
+* repositories
+* indexes
+
+Everything must work locally.
+
+---
+
+## PHASE 3 — FINANCIAL SERVICES
+
+Implement:
+
+* IncomeService
+* ExpenseService
+* TransferService
+* GoalService
+* BalanceService
+
+or combine services where separation would be unnecessary.
+
+All financial mutations must be atomic.
+
+---
+
+## PHASE 4 — CORE UI
+
+Build:
+
+* onboarding
+* dashboard
+* categories
+* add income
+* add expense
+* transfers
+* transactions
+
+Use only the reusable design system.
+
+---
+
+## PHASE 5 — GOALS
+
+Build:
+
+* goal creation
+* goal details
+* progress
+* deadlines
+* automatic allocation
+* completion behavior
+
+---
+
+## PHASE 6 — STATISTICS
+
+Build:
+
+* monthly statistics
+* yearly statistics
+* category statistics
+* trends
+* charts
+
+Remember:
+
+Statistics are filters over lifetime data.
+
+---
+
+## PHASE 7 — AUTHENTICATION & CLOUD
+
+Only after local-first functionality is solid:
+
+* Supabase Auth
+* cloud backup
+* synchronization
+* Row Level Security
+
+Local data remains usable without the cloud.
+
+---
+
+## PHASE 8 — POLISH
+
+* animations
+* accessibility
+* performance
+* error states
+* empty states
+* loading states
+* migration testing
+* sync edge cases
+* Android release
+* iOS release
+
+---
+
+# 47. WHAT NOT TO BUILD YET
+
+Do NOT implement initially:
+
+* bank account integrations
+* Open Banking
+* investment tracking
+* cryptocurrency
+* credit cards
+* loans
+* AI financial advisor
+* AI expense categorization
+* complicated recurring financial products
+* social features
+* shared family accounts
+* multi-currency accounts
+* subscriptions
+* advertisements
+
+Keep V1 focused.
+
+---
+
+# 48. V1 CORE USER JOURNEY
+
+The complete basic flow should be:
+
+User opens Alloc.
+
+↓
+
+Sees current total balance.
+
+↓
+
+Sees category balances.
+
+↓
+
+Receives income.
+
+↓
+
+Adds income.
+
+↓
+
+Alloc automatically distributes the income.
+
+↓
+
+User sees updated category balances.
+
+↓
+
+User spends money.
+
+↓
+
+Expense is recorded.
+
+↓
+
+Correct category decreases.
+
+↓
+
+User transfers money when priorities change.
+
+↓
+
+Balances update.
+
+↓
+
+User creates a Goal.
+
+↓
+
+Goal uses its category balance.
+
+↓
+
+User views statistics.
+
+↓
+
+Everything remains available offline.
+
+That is the core product.
+
+---
+
+# 49. QUALITY STANDARD
+
+Do not optimize for "how quickly can I generate all the screens?"
+
+Optimize for:
+
+* correctness
+* simplicity
+* maintainability
+* consistency
+* testability
+* financial integrity
+* offline reliability
+* excellent UX
+
+A small feature implemented correctly is better than ten unfinished features.
+
+---
+
+# 50. AGENT WORKFLOW
+
+For every phase:
+
+1. Inspect the existing code.
+2. Understand the current architecture.
+3. Identify reusable components.
+4. Plan the change.
+5. Implement.
+6. Write tests.
+7. Run tests.
+8. Fix failures.
+9. Run the full test suite.
+10. Review for duplication.
+11. Review for architectural problems.
+12. Only then move to the next phase.
+
+Do not overwrite working code unnecessarily.
+
+Do not duplicate existing functionality.
+
+Do not introduce a dependency without a reason.
+
+Do not create abstractions without a real use case.
+
+---
+
+# 51. BEFORE EACH MAJOR IMPLEMENTATION
+
+Before coding a major feature, briefly report:
+
+* What you are going to build
+* Which existing components/classes will be reused
+* Which new components/classes are necessary
+* How it fits the architecture
+* How it will be tested
+
+Then implement it.
+
+Do not repeatedly ask for approval for trivial implementation details.
+
+Use your engineering judgment unless a decision affects the fundamental financial architecture.
+
+---
+
+# 52. FINAL PRODUCT PRINCIPLE
+
+Everything in Alloc should reinforce one simple idea:
+
+> **Every unit of money has a purpose.**
+
+The application should make money management feel:
+
+simple,
+intentional,
+calm,
+and understandable.
+
+The user should open the app and immediately know:
+
+**How much do I have?**
+
+**Where is it allocated?**
+
+**What can I spend?**
+
+**What am I working toward?**
+
+**Where did my money go?**
+
+Build Alloc around those questions.
+
+Start from the project foundation and financial architecture.
+
+Do not jump directly into building dozens of screens.
+
+Build the system correctly first, then build the beautiful UI on top of it.
