@@ -289,8 +289,8 @@ class _AllocHomeContent extends ConsumerWidget {
         const SizedBox(width: 10),
         GestureDetector(
           onTap: () {
-            if (widget.onNavigateTo != null) {
-              widget.onNavigateTo!(4);
+            if (onNavigateTo != null) {
+              onNavigateTo!(4);
             } else {
               Navigator.of(context).push(SettingsScreen.route());
             }

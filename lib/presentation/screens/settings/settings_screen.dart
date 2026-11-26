@@ -16,6 +16,8 @@ import '../../providers/sync_provider.dart';
 import '../../providers/transaction_providers.dart';
 import '../auth/cloud_sync_screen.dart';
 import '../categories/categories_detailed_screen.dart';
+import '../goals/goals_screen.dart';
+import '../main_shell.dart';
 import '../onboarding/onboarding_intro_screen.dart';
 import 'about_screen.dart';
 import 'currency_settings_screen.dart';
@@ -45,6 +47,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   static const Color lime = Color(0xFFB9F36B);
   static const Color muted = Color(0xFF858A80);
   static const Color border = Color(0xFFECEEE8);
+  static const Color dangerRed = Color(0xFFB35B50);
+  static const Color dangerBg = Color(0xFFFFF2EF);
+  static const Color dangerBorder = Color(0xFFF2DDD7);
 
   bool _isSyncing = false;
 
@@ -86,10 +91,46 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
+  void _navigateToTab(int index) {
+    if (widget.onNavigateTo != null) {
+      widget.onNavigateTo!(index);
+    } else {
+      final shell = MainShell.of(context);
+      if (shell != null) {
+        shell.setTab(index);
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } else {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => MainShell(initialIndex: index)),
+          (route) => false,
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final syncState = ref.watch(syncNotifierProvider);
+    final primaryCurrencyAsync = ref.watch(primaryCurrencyProvider);
+    final themeModeAsync = ref.watch(themeModeProvider);
+
+    final currencyCode = primaryCurrencyAsync.value ?? 'INR';
+    final currencyDisplay = currencyCode == 'INR'
+        ? 'INR ₹'
+        : currencyCode == 'USD'
+            ? 'USD \$'
+            : currencyCode == 'EUR'
+                ? 'EUR €'
+                : currencyCode == 'GBP'
+                    ? 'GBP £'
+                    : currencyCode;
+
+    final themeName = themeModeAsync.value == ThemeMode.dark
+        ? 'Dark'
+        : themeModeAsync.value == ThemeMode.light
+            ? 'Light'
+            : 'System';
 
     final String displayName;
     final String email;
@@ -98,7 +139,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     if (user != null) {
       final rawName = (user.userMetadata?['full_name'] as String?)?.trim();
-      email = user.email ?? 'mubarak@example.com';
+      email = user.email ?? 'user@alloc.app';
       displayName = (rawName != null && rawName.isNotEmpty)
           ? rawName
           : (email.split('@').first.replaceAll('.', ' '));
@@ -133,7 +174,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _header(),
+                    _header(user != null),
                     const SizedBox(height: 29),
                     _intro(),
                     const SizedBox(height: 20),
@@ -149,69 +190,125 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     const SizedBox(height: 13),
                     _devicesCard(user != null),
                     const SizedBox(height: 25),
-                    _sectionTitle('Account'),
-                    const SizedBox(height: 13),
-                    _menuCard([
-                      _MenuData(
-                        icon: Icons.person_outline_rounded,
-                        title: 'Personal information',
-                        subtitle: user != null ? 'Manage account & cloud backup' : 'Sign in to sync across devices',
-                        onTap: () => Navigator.of(context).push(CloudSyncScreen.route()),
-                      ),
-                      _MenuData(
-                        icon: Icons.category_outlined,
-                        title: 'Categories & Allocations',
-                        subtitle: 'Manage buckets and budget rules',
-                        onTap: () => Navigator.of(context).push(CategoriesDetailedScreen.route()),
-                      ),
-                      _MenuData(
-                        icon: Icons.attach_money_rounded,
+                    _sectionTitle('Preferences'),
+                    const SizedBox(height: 12),
+                    _settingsGroup([
+                      _SettingData(
+                        icon: Icons.currency_exchange_rounded,
                         title: 'Display currency',
                         subtitle: 'Set preferred currency symbol',
+                        trailing: currencyDisplay,
                         onTap: () => Navigator.of(context).push(CurrencySettingsScreen.route()),
                       ),
-                      _MenuData(
-                        icon: Icons.brightness_6_outlined,
+                      _SettingData(
+                        icon: Icons.palette_outlined,
                         title: 'Appearance',
                         subtitle: 'Light, Dark, or System theme',
+                        trailing: themeName,
                         onTap: () => _showThemeSelectionSheet(context),
                       ),
-                      _MenuData(
+                    ]),
+                    const SizedBox(height: 25),
+                    _sectionTitle('Budget structure'),
+                    const SizedBox(height: 12),
+                    _settingsGroup([
+                      _SettingData(
+                        icon: Icons.account_balance_wallet_outlined,
+                        title: 'Categories & Allocations',
+                        subtitle: 'Manage buckets and budget rules',
+                        onTap: () {
+                          if (widget.isEmbeddedInShell) {
+                            _navigateToTab(2);
+                          } else {
+                            Navigator.of(context).push(CategoriesDetailedScreen.route());
+                          }
+                        },
+                      ),
+                      _SettingData(
+                        icon: Icons.pie_chart_outline_rounded,
+                        title: 'Allocation percentages',
+                        subtitle: 'Configure how income is divided',
+                        trailing: '100%',
+                        onTap: () {
+                          if (widget.isEmbeddedInShell) {
+                            _navigateToTab(2);
+                          } else {
+                            Navigator.of(context).push(CategoriesDetailedScreen.route());
+                          }
+                        },
+                      ),
+                      _SettingData(
+                        icon: Icons.flag_outlined,
+                        title: 'Goal allocation',
+                        subtitle: 'Manage goal funding preferences',
+                        onTap: () {
+                          if (widget.isEmbeddedInShell) {
+                            _navigateToTab(3);
+                          } else {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const GoalsScreen()),
+                            );
+                          }
+                        },
+                      ),
+                    ]),
+                    const SizedBox(height: 25),
+                    _sectionTitle('Data & export'),
+                    const SizedBox(height: 12),
+                    _settingsGroup([
+                      _SettingData(
                         icon: Icons.file_download_outlined,
                         title: 'Export data',
-                        subtitle: 'Export transactions to CSV',
+                        subtitle: 'Download transactions as CSV',
                         onTap: () => _exportCsv(context),
                       ),
                     ]),
                     const SizedBox(height: 25),
-                    _sectionTitle('Support'),
-                    const SizedBox(height: 13),
-                    _menuCard([
-                      _MenuData(
+                    _sectionTitle('Support & info'),
+                    const SizedBox(height: 12),
+                    _settingsGroup([
+                      _SettingData(
                         icon: Icons.help_outline_rounded,
                         title: 'Help & support',
                         subtitle: 'Get help using Alloc',
                         onTap: () => _showHelpDialog(context),
                       ),
-                      _MenuData(
+                      _SettingData(
                         icon: Icons.info_outline_rounded,
                         title: 'About Alloc',
-                        subtitle: 'Version 1.0.0',
+                        subtitle: 'Version, terms and acknowledgements',
+                        trailing: '1.0.0',
                         onTap: () => Navigator.of(context).push(AboutScreen.route()),
                       ),
                     ]),
+                    const SizedBox(height: 25),
+                    _dangerCard(),
                     const SizedBox(height: 20),
-                    _signOutButton(context, user != null),
-                    const SizedBox(height: 14),
+                    _accountActionButton(context, user != null),
+                    const SizedBox(height: 22),
                     const Center(
-                      child: Text(
-                        'ALLOC • GIVE EVERY RUPEE A PURPOSE',
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                        ),
+                      child: Column(
+                        children: [
+                          Text(
+                            'alloc',
+                            style: TextStyle(
+                              color: ink,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -1,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          Text(
+                            'GIVE EVERY RUPEE A PURPOSE',
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.3,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -225,7 +322,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _header() {
+  Widget _header(bool isLoggedIn) {
     return Row(
       children: [
         Container(
@@ -249,8 +346,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         const Spacer(),
         _iconButton(
-          Icons.settings_outlined,
-          onTap: () => Navigator.of(context).push(CloudSyncScreen.route()),
+          isLoggedIn ? Icons.logout_rounded : Icons.login_rounded,
+          tooltip: isLoggedIn ? 'Sign out' : 'Log in',
+          onTap: () {
+            if (isLoggedIn) {
+              _confirmSignOut(context);
+            } else {
+              Navigator.of(context).push(CloudSyncScreen.route());
+            }
+          },
         ),
       ],
     );
@@ -271,7 +375,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         SizedBox(height: 7),
         Text(
-          'Your account, devices and data in one place.',
+          'Your account, preferences and data in one place.',
           style: TextStyle(color: muted, fontSize: 13),
         ),
       ],
@@ -377,7 +481,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: lime.withOpacity(0.14),
+                  color: lime.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: const Icon(
@@ -410,7 +514,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(
-                  color: lime.withOpacity(0.15),
+                  color: lime.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -617,7 +721,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _menuCard(List<_MenuData> items) {
+  Widget _settingsGroup(List<_SettingData> items) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 15),
       decoration: BoxDecoration(
@@ -632,11 +736,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             children: [
               InkWell(
                 onTap: item.onTap,
+                borderRadius: BorderRadius.circular(12),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 15),
                   child: Row(
                     children: [
-                      Icon(item.icon, color: ink, size: 20),
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F3EE),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(item.icon, color: ink, size: 19),
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -653,15 +766,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             const SizedBox(height: 4),
                             Text(
                               item.subtitle,
-                              style: const TextStyle(color: muted, fontSize: 10),
+                              style: const TextStyle(
+                                color: muted,
+                                fontSize: 10,
+                              ),
                             ),
                           ],
                         ),
                       ),
+                      if (item.trailing != null) ...[
+                        Text(
+                          item.trailing!,
+                          style: const TextStyle(
+                            color: muted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                       const Icon(
                         Icons.chevron_right_rounded,
                         color: muted,
-                        size: 20,
+                        size: 19,
                       ),
                     ],
                   ),
@@ -676,72 +803,219 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _signOutButton(BuildContext context, bool isLoggedIn) {
-    return SizedBox(
-      width: double.infinity,
-      height: 51,
-      child: OutlinedButton.icon(
-        onPressed: () {
-          if (isLoggedIn) {
-            _confirmSignOut(context);
-          } else {
-            _confirmWipeData(context);
-          }
-        },
-        icon: Icon(
-          isLoggedIn ? Icons.logout_rounded : Icons.delete_outline_rounded,
-          size: 18,
+  Widget _dangerCard() {
+    return InkWell(
+      onTap: () => _confirmWipeData(context),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(17),
+        decoration: BoxDecoration(
+          color: dangerBg,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: dangerBorder),
         ),
-        label: Text(
-          isLoggedIn ? 'Sign out' : 'Wipe all local data',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFFB35B50),
-          side: const BorderSide(color: Color(0xFFE8D5D1)),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
-          ),
+        child: Row(
+          children: [
+            Container(
+              width: 39,
+              height: 39,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.delete_outline_rounded,
+                color: dangerRed,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Wipe all local data',
+                    style: TextStyle(
+                      color: Color(0xFFAD5148),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Remove local app data and start fresh',
+                    style: TextStyle(
+                      color: Color(0xFF9A7771),
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: dangerRed,
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  Widget _accountActionButton(BuildContext context, bool isLoggedIn) {
+    if (isLoggedIn) {
+      return SizedBox(
+        width: double.infinity,
+        height: 51,
+        child: OutlinedButton.icon(
+          onPressed: () => _confirmSignOut(context),
+          icon: const Icon(Icons.logout_rounded, size: 18),
+          label: const Text(
+            'Sign out',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: dangerRed,
+            side: const BorderSide(color: Color(0xFFE8D5D1)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+          ),
+        ),
+      );
+    } else {
+      return SizedBox(
+        width: double.infinity,
+        height: 51,
+        child: ElevatedButton.icon(
+          onPressed: () => Navigator.of(context).push(CloudSyncScreen.route()),
+          icon: const Icon(Icons.login_rounded, size: 18),
+          label: const Text(
+            'Sign in to cloud backup',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: ink,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   void _confirmSignOut(BuildContext context) {
     showDialog(
       context: context,
       builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('Sign out?', style: TextStyle(fontWeight: FontWeight.w800, color: ink)),
-          content: const Text(
-            'Your local data will remain safe on this device. You can sign back in at any time to resume cloud sync.',
-            style: TextStyle(color: muted, fontSize: 13),
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F3EE),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: border),
+                  ),
+                  child: const Icon(
+                    Icons.logout_rounded,
+                    color: ink,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Sign out of Alloc?',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: ink,
+                    fontSize: 20,
+                    letterSpacing: -0.5,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Your local data will remain safe on this device. You can sign back in anytime to resume cloud sync.',
+                  style: TextStyle(
+                    color: muted,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: ink,
+                            side: const BorderSide(color: border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Cancel',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: dangerRed,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            await ref.read(authControllerProvider.notifier).signOut();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Signed out successfully')),
+                              );
+                            }
+                          },
+                          child: const Text(
+                            'Sign out',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel', style: TextStyle(color: muted, fontWeight: FontWeight.w700)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFB35B50),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await ref.read(authControllerProvider.notifier).signOut();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Signed out successfully')),
-                  );
-                }
-              },
-              child: const Text('Sign out', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-          ],
         );
       },
     );
@@ -751,55 +1025,128 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     showDialog(
       context: context,
       builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('Wipe All Data?', style: TextStyle(color: Color(0xFFB35B50), fontWeight: FontWeight.w800)),
-          content: const Text(
-            'This will permanently delete all your transactions, categories, and settings. This action cannot be undone.',
-            style: TextStyle(color: muted, fontSize: 13),
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: dangerBg,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: dangerBorder),
+                  ),
+                  child: const Icon(
+                    Icons.delete_forever_rounded,
+                    color: dangerRed,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Reset All Local Data?',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'This will permanently delete all your transactions, categories, and settings from this device. This action cannot be undone.',
+                  style: TextStyle(
+                    color: muted,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: ink,
+                            side: const BorderSide(color: border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text(
+                            'Cancel',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: dangerRed,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+
+                            final db = ref.read(databaseProvider);
+                            await db.wipeAllData();
+
+                            ref.invalidate(isOnboardingCompleteProvider);
+                            ref.invalidate(dashboardStateProvider);
+                            ref.invalidate(transactionHistoryProvider);
+                            ref.invalidate(goalsProgressProvider);
+                            ref.invalidate(unallocatedGoalsBalanceProvider);
+                            ref.invalidate(primaryCurrencyProvider);
+                            ref.invalidate(allCategoriesWithAccountsProvider);
+                            ref.invalidate(spendableCategoriesProvider);
+                            ref.invalidate(categoryTreeProvider);
+                            ref.invalidate(transferableAccountsProvider);
+                            ref.invalidate(totalInternalBalanceProvider);
+                            ref.invalidate(totalIncomeProvider);
+                            ref.invalidate(totalExpensesProvider);
+
+                            if (context.mounted) {
+                              Navigator.of(context).pushAndRemoveUntil(
+                                MaterialPageRoute(builder: (_) => const OnboardingIntroScreen()),
+                                (route) => false,
+                              );
+                            }
+                          },
+                          child: const Text(
+                            'Wipe Data',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel', style: TextStyle(color: muted, fontWeight: FontWeight.w700)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFB35B50),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () async {
-                Navigator.pop(ctx);
-
-                final db = ref.read(databaseProvider);
-                await db.wipeAllData();
-
-                ref.invalidate(isOnboardingCompleteProvider);
-                ref.invalidate(dashboardStateProvider);
-                ref.invalidate(transactionHistoryProvider);
-                ref.invalidate(goalsProgressProvider);
-                ref.invalidate(unallocatedGoalsBalanceProvider);
-                ref.invalidate(primaryCurrencyProvider);
-                ref.invalidate(allCategoriesWithAccountsProvider);
-                ref.invalidate(spendableCategoriesProvider);
-                ref.invalidate(categoryTreeProvider);
-                ref.invalidate(transferableAccountsProvider);
-                ref.invalidate(totalInternalBalanceProvider);
-                ref.invalidate(totalIncomeProvider);
-                ref.invalidate(totalExpensesProvider);
-
-                if (context.mounted) {
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const OnboardingIntroScreen()),
-                    (route) => false,
-                  );
-                }
-              },
-              child: const Text('Wipe Data', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-          ],
         );
       },
     );
@@ -868,30 +1215,66 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   void _showHelpDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Alloc Support', style: TextStyle(fontWeight: FontWeight.w800, color: ink)),
-        content: const Text(
-          'Alloc uses double-entry financial accounting to ensure your money is strictly balanced across your buckets and goals.\n\nFor questions, bug reports, or feedback, visit our documentation or contact support.',
-          style: TextStyle(color: muted, fontSize: 13, height: 1.4),
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: ink,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: border),
           ),
-        ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F3EE),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.help_outline_rounded, color: ink, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  const Text(
+                    'Alloc Support',
+                    style: TextStyle(fontWeight: FontWeight.w800, color: ink, fontSize: 18),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Alloc uses double-entry financial accounting to ensure your money is strictly balanced across your buckets and goals.\n\nFor questions, bug reports, or feedback, visit our documentation or contact support.',
+                style: TextStyle(color: muted, fontSize: 13, height: 1.4),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: ink,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _iconButton(IconData icon, {VoidCallback? onTap}) {
+  Widget _iconButton(IconData icon, {String? tooltip, VoidCallback? onTap}) {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(13),
@@ -933,7 +1316,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Widget _navItem(IconData icon, String label, int index, {bool active = false}) {
     return GestureDetector(
-      onTap: widget.onNavigateTo != null ? () => widget.onNavigateTo!(index) : null,
+      onTap: () => _navigateToTab(index),
       behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -954,16 +1337,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
-class _MenuData {
+class _SettingData {
   final IconData icon;
   final String title;
   final String subtitle;
+  final String? trailing;
   final VoidCallback onTap;
 
-  const _MenuData({
+  const _SettingData({
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.trailing,
     required this.onTap,
   });
 }
