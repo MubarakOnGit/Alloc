@@ -1,0 +1,624 @@
+
+// import 'package:flutter/material.dart';
+
+// void main() {
+//   runApp(const AllocTransferApp());
+// }
+
+// class AllocTransferApp extends StatelessWidget {
+//   const AllocTransferApp({super.key});
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return MaterialApp(
+//       debugShowCheckedModeBanner: false,
+//       theme: ThemeData(
+//         useMaterial3: true,
+//         scaffoldBackgroundColor: const Color(0xFFF6F7F4),
+//       ),
+//       home: const TransferScreen(),
+//     );
+//   }
+// }
+
+// class TransferScreen extends StatelessWidget {
+//   const TransferScreen({super.key});
+
+//   static const Color dark = Color(0xFF101110);
+//   static const Color lime = Color(0xFFB9F36B);
+//   static const Color muted = Color(0xFF858982);
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(
+//       body: SafeArea(
+//         child: CustomScrollView(
+//           slivers: [
+//             SliverPadding(
+//               padding: const EdgeInsets.fromLTRB(22, 15, 22, 35),
+//               sliver: SliverList(
+//                 delegate: SliverChildListDelegate([
+//                   _header(context),
+//                   const SizedBox(height: 30),
+//                   _title(),
+//                   const SizedBox(height: 25),
+//                   _transferAmount(),
+//                   const SizedBox(height: 26),
+//                   _transferRoute(),
+//                   const SizedBox(height: 24),
+//                   _dateField(),
+//                   const SizedBox(height: 14),
+//                   _noteField(),
+//                   const SizedBox(height: 25),
+//                   _balancePreview(),
+//                   const SizedBox(height: 18),
+//                   _transferInfo(),
+//                   const SizedBox(height: 25),
+//                   _confirmButton(),
+//                   const SizedBox(height: 10),
+//                   _cancelButton(),
+//                 ]),
+//               ),
+//             ),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _header(BuildContext context) {
+//     return Row(
+//       children: [
+//         _iconButton(
+//           Icons.arrow_back_rounded,
+//           onTap: () => Navigator.maybePop(context),
+//         ),
+//         const Spacer(),
+//         const Text(
+//           'INTERNAL TRANSFER',
+//           style: TextStyle(
+//             fontSize: 11,
+//             letterSpacing: 1.4,
+//             fontWeight: FontWeight.w800,
+//             color: muted,
+//           ),
+//         ),
+//         const Spacer(),
+//         _iconButton(Icons.more_horiz_rounded, onTap: () {}),
+//       ],
+//     );
+//   }
+
+//   Widget _title() {
+//     return const Column(
+//       crossAxisAlignment: CrossAxisAlignment.start,
+//       children: [
+//         Text(
+//           'Move your money',
+//           style: TextStyle(
+//             fontSize: 30,
+//             fontWeight: FontWeight.w800,
+//             letterSpacing: -1.2,
+//             color: dark,
+//           ),
+//         ),
+//         SizedBox(height: 6),
+//         Text(
+//           'Give your buckets the balance they need.',
+//           style: TextStyle(fontSize: 14, color: muted),
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _transferAmount() {
+//     return Container(
+//       width: double.infinity,
+//       padding: const EdgeInsets.all(21),
+//       decoration: BoxDecoration(
+//         color: dark,
+//         borderRadius: BorderRadius.circular(25),
+//       ),
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           const Text(
+//             'TRANSFER AMOUNT',
+//             style: TextStyle(
+//               color: Color(0xFFB6B9B2),
+//               fontSize: 11,
+//               fontWeight: FontWeight.w700,
+//               letterSpacing: 1.2,
+//             ),
+//           ),
+//           const SizedBox(height: 17),
+//           const Row(
+//             children: [
+//               Text(
+//                 '₹',
+//                 style: TextStyle(
+//                   color: lime,
+//                   fontSize: 30,
+//                   fontWeight: FontWeight.w600,
+//                 ),
+//               ),
+//               SizedBox(width: 9),
+//               Text(
+//                 '2,000',
+//                 style: TextStyle(
+//                   color: Colors.white,
+//                   fontSize: 43,
+//                   fontWeight: FontWeight.w800,
+//                   letterSpacing: -1.8,
+//                 ),
+//               ),
+//             ],
+//           ),
+//           const SizedBox(height: 17),
+//           Container(height: 1, color: const Color(0xFF343832)),
+//           const SizedBox(height: 13),
+//           const Row(
+//             children: [
+//               Icon(Icons.swap_horiz_rounded, color: lime, size: 17),
+//               SizedBox(width: 7),
+//               Text(
+//                 'Move funds between your buckets',
+//                 style: TextStyle(
+//                   color: Color(0xFFCED1CA),
+//                   fontSize: 11,
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _transferRoute() {
+//     return Column(
+//       crossAxisAlignment: CrossAxisAlignment.start,
+//       children: [
+//         const Text(
+//           'Transfer route',
+//           style: TextStyle(
+//             fontSize: 18,
+//             fontWeight: FontWeight.w800,
+//             color: dark,
+//           ),
+//         ),
+//         const SizedBox(height: 14),
+//         Container(
+//           padding: const EdgeInsets.all(17),
+//           decoration: BoxDecoration(
+//             color: Colors.white,
+//             borderRadius: BorderRadius.circular(21),
+//             border: Border.all(color: const Color(0xFFECEEE9)),
+//           ),
+//           child: Column(
+//             children: [
+//               _bucketTile(
+//                 label: 'FROM',
+//                 name: 'Savings',
+//                 balance: 'Available ₹20,000',
+//                 icon: Icons.savings_rounded,
+//                 color: const Color(0xFF9DC5FF),
+//               ),
+//               const SizedBox(height: 10),
+//               Row(
+//                 children: [
+//                   const SizedBox(width: 19),
+//                   Container(
+//                     height: 36,
+//                     width: 36,
+//                     decoration: BoxDecoration(
+//                       color: const Color(0xFFF1F3EE),
+//                       borderRadius: BorderRadius.circular(12),
+//                     ),
+//                     child: const Icon(
+//                       Icons.south_rounded,
+//                       size: 19,
+//                       color: dark,
+//                     ),
+//                   ),
+//                   const SizedBox(width: 10),
+//                   const Expanded(
+//                     child: Text(
+//                       'Money moves from one bucket to another',
+//                       style: TextStyle(
+//                         fontSize: 10,
+//                         color: muted,
+//                       ),
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               const SizedBox(height: 10),
+//               _bucketTile(
+//                 label: 'TO',
+//                 name: 'Necessary',
+//                 balance: 'Available ₹13,000',
+//                 icon: Icons.home_rounded,
+//                 color: lime,
+//               ),
+//             ],
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _bucketTile({
+//     required String label,
+//     required String name,
+//     required String balance,
+//     required IconData icon,
+//     required Color color,
+//   }) {
+//     return Row(
+//       children: [
+//         Container(
+//           height: 43,
+//           width: 43,
+//           decoration: BoxDecoration(
+//             color: color.withOpacity(0.24),
+//             borderRadius: BorderRadius.circular(13),
+//           ),
+//           child: Icon(icon, color: dark, size: 21),
+//         ),
+//         const SizedBox(width: 12),
+//         Expanded(
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Text(
+//                 label,
+//                 style: const TextStyle(
+//                   fontSize: 9,
+//                   letterSpacing: 1,
+//                   fontWeight: FontWeight.w800,
+//                   color: Color(0xFF92968F),
+//                 ),
+//               ),
+//               const SizedBox(height: 4),
+//               Text(
+//                 name,
+//                 style: const TextStyle(
+//                   fontSize: 14,
+//                   fontWeight: FontWeight.w800,
+//                   color: dark,
+//                 ),
+//               ),
+//               const SizedBox(height: 3),
+//               Text(
+//                 balance,
+//                 style: const TextStyle(
+//                   fontSize: 10,
+//                   color: muted,
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
+//         const Icon(
+//           Icons.keyboard_arrow_down_rounded,
+//           color: muted,
+//           size: 21,
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _dateField() {
+//     return const _InputCard(
+//       label: 'TRANSFER DATE',
+//       child: Row(
+//         children: [
+//           Icon(Icons.calendar_today_rounded,
+//               size: 18, color: Color(0xFF74796F)),
+//           SizedBox(width: 11),
+//           Expanded(
+//             child: Text(
+//               '26 November 2026',
+//               style: TextStyle(
+//                 fontSize: 14,
+//                 fontWeight: FontWeight.w600,
+//                 color: Color(0xFF252923),
+//               ),
+//             ),
+//           ),
+//           Icon(Icons.keyboard_arrow_down_rounded,
+//               color: Color(0xFF858982)),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _noteField() {
+//     return const _InputCard(
+//       label: 'NOTE (OPTIONAL)',
+//       child: Row(
+//         children: [
+//           Icon(Icons.notes_rounded,
+//               size: 19, color: Color(0xFF74796F)),
+//           SizedBox(width: 11),
+//           Text(
+//             'Why are you moving this money?',
+//             style: TextStyle(
+//               fontSize: 12,
+//               color: Color(0xFF9A9E97),
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _balancePreview() {
+//     return Container(
+//       padding: const EdgeInsets.all(18),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(21),
+//         border: Border.all(color: const Color(0xFFECEEE9)),
+//       ),
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           const Text(
+//             'BALANCE PREVIEW',
+//             style: TextStyle(
+//               fontSize: 10,
+//               letterSpacing: 1,
+//               fontWeight: FontWeight.w800,
+//               color: muted,
+//             ),
+//           ),
+//           const SizedBox(height: 17),
+//           const _BalanceChangeRow(
+//             icon: Icons.savings_rounded,
+//             iconColor: Color(0xFF9DC5FF),
+//             title: 'Savings',
+//             before: '₹20,000',
+//             change: '- ₹2,000',
+//             after: '₹18,000',
+//           ),
+//           const SizedBox(height: 16),
+//           const Divider(height: 1, color: Color(0xFFECEEE9)),
+//           const SizedBox(height: 16),
+//           const _BalanceChangeRow(
+//             icon: Icons.home_rounded,
+//             iconColor: Color(0xFFB9F36B),
+//             title: 'Necessary',
+//             before: '₹13,000',
+//             change: '+ ₹2,000',
+//             after: '₹15,000',
+//           ),
+//           const SizedBox(height: 17),
+//           Container(
+//             padding: const EdgeInsets.all(13),
+//             decoration: BoxDecoration(
+//               color: const Color(0xFFEAF5DC),
+//               borderRadius: BorderRadius.circular(13),
+//             ),
+//             child: const Row(
+//               children: [
+//                 Icon(Icons.check_circle_rounded,
+//                     color: Color(0xFF50663B), size: 17),
+//                 SizedBox(width: 8),
+//                 Expanded(
+//                   child: Text(
+//                     'Total available funds remain unchanged.',
+//                     style: TextStyle(
+//                       fontSize: 11,
+//                       fontWeight: FontWeight.w700,
+//                       color: Color(0xFF50663B),
+//                     ),
+//                   ),
+//                 ),
+//               ],
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _transferInfo() {
+//     return const Row(
+//       crossAxisAlignment: CrossAxisAlignment.start,
+//       children: [
+//         Icon(Icons.info_outline_rounded,
+//             color: muted, size: 17),
+//         SizedBox(width: 9),
+//         Expanded(
+//           child: Text(
+//             'A transfer changes the balance of both buckets, but it does not count as income or an expense.',
+//             style: TextStyle(
+//               fontSize: 11,
+//               height: 1.5,
+//               color: muted,
+//             ),
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _confirmButton() {
+//     return SizedBox(
+//       width: double.infinity,
+//       height: 56,
+//       child: ElevatedButton(
+//         onPressed: () {},
+//         style: ElevatedButton.styleFrom(
+//           backgroundColor: dark,
+//           foregroundColor: Colors.white,
+//           elevation: 0,
+//           shape: RoundedRectangleBorder(
+//             borderRadius: BorderRadius.circular(17),
+//           ),
+//         ),
+//         child: const Row(
+//           mainAxisAlignment: MainAxisAlignment.center,
+//           children: [
+//             Text(
+//               'Confirm transfer',
+//               style: TextStyle(
+//                 fontSize: 14,
+//                 fontWeight: FontWeight.w800,
+//               ),
+//             ),
+//             SizedBox(width: 9),
+//             Icon(Icons.arrow_forward_rounded, size: 18),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _cancelButton() {
+//     return SizedBox(
+//       width: double.infinity,
+//       height: 47,
+//       child: TextButton(
+//         onPressed: () {},
+//         child: const Text(
+//           'Cancel',
+//           style: TextStyle(
+//             fontSize: 13,
+//             fontWeight: FontWeight.w700,
+//             color: muted,
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _iconButton(
+//     IconData icon, {
+//     required VoidCallback onTap,
+//   }) {
+//     return Material(
+//       color: Colors.white,
+//       borderRadius: BorderRadius.circular(13),
+//       child: InkWell(
+//         onTap: onTap,
+//         borderRadius: BorderRadius.circular(13),
+//         child: SizedBox(
+//           height: 42,
+//           width: 42,
+//           child: Icon(icon, size: 20, color: dark),
+//         ),
+//       ),
+//     );
+//   }
+// }
+
+// class _BalanceChangeRow extends StatelessWidget {
+//   final IconData icon;
+//   final Color iconColor;
+//   final String title;
+//   final String before;
+//   final String change;
+//   final String after;
+
+//   const _BalanceChangeRow({
+//     required this.icon,
+//     required this.iconColor,
+//     required this.title,
+//     required this.before,
+//     required this.change,
+//     required this.after,
+//   });
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Row(
+//       children: [
+//         Container(
+//           height: 37,
+//           width: 37,
+//           decoration: BoxDecoration(
+//             color: iconColor.withOpacity(0.24),
+//             borderRadius: BorderRadius.circular(11),
+//           ),
+//           child: Icon(icon, size: 18, color: const Color(0xFF252923)),
+//         ),
+//         const SizedBox(width: 10),
+//         Expanded(
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Text(
+//                 title,
+//                 style: const TextStyle(
+//                   fontSize: 12,
+//                   fontWeight: FontWeight.w800,
+//                   color: Color(0xFF252923),
+//                 ),
+//               ),
+//               const SizedBox(height: 4),
+//               Text(
+//                 '$before  →  $after',
+//                 style: const TextStyle(
+//                   fontSize: 10,
+//                   color: Color(0xFF858982),
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
+//         Text(
+//           change,
+//           style: TextStyle(
+//             fontSize: 13,
+//             fontWeight: FontWeight.w800,
+//             color: change.startsWith('+')
+//                 ? const Color(0xFF5E8840)
+//                 : const Color(0xFFB45B4D),
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+// }
+
+// class _InputCard extends StatelessWidget {
+//   final String label;
+//   final Widget child;
+
+//   const _InputCard({
+//     required this.label,
+//     required this.child,
+//   });
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Container(
+//       width: double.infinity,
+//       padding: const EdgeInsets.all(16),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(17),
+//         border: Border.all(color: const Color(0xFFECEEE9)),
+//       ),
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           Text(
+//             label,
+//             style: const TextStyle(
+//               fontSize: 10,
+//               letterSpacing: 0.9,
+//               fontWeight: FontWeight.w800,
+//               color: Color(0xFF92968F),
+//             ),
+//           ),
+//           const SizedBox(height: 13),
+//           child,
+//         ],
+//       ),
+//     );
+//   }
+// }

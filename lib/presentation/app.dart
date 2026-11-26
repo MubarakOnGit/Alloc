@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_theme.dart';
 import 'providers/onboarding_providers.dart';
 import 'providers/settings_providers.dart';
-import 'screens/dashboard/dashboard_screen.dart';
+import 'screens/main_shell.dart';
 import 'screens/onboarding/onboarding_intro_screen.dart';
 
 class AllocApp extends ConsumerWidget {
@@ -21,7 +21,7 @@ class AllocApp extends ConsumerWidget {
       themeMode: themeModeAsync.value ?? ThemeMode.system,
       home: ref.watch(isOnboardingCompleteProvider).when(
             data: (complete) =>
-                complete ? const DashboardScreen() : const OnboardingIntroScreen(),
+                complete ? const MainShell() : const OnboardingIntroScreen(),
             loading: () => const _SplashScreen(),
             error: (_, __) => const OnboardingIntroScreen(),
           ),

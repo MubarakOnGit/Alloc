@@ -1,140 +1,256 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_dimensions.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../providers/statistics_providers.dart';
-import '../../components/app_balance_display.dart';
-import '../../components/app_loading_state.dart';
-import '../../components/app_empty_state.dart';
 import '../../../core/services/balance_service.dart';
+import '../../providers/settings_providers.dart';
+import '../../providers/statistics_providers.dart';
+import '../../providers/transaction_providers.dart';
 
-class StatisticsScreen extends ConsumerWidget {
-  const StatisticsScreen({Key? key}) : super(key: key);
+/// Redesigned Insights screen (also accessible as StatisticsScreen).
+class StatisticsScreen extends ConsumerStatefulWidget {
+  final ValueChanged<int>? onNavigateTo;
+  final bool isEmbeddedInShell;
+
+  const StatisticsScreen({
+    super.key,
+    this.onNavigateTo,
+    this.isEmbeddedInShell = false,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final range = ref.watch(timeRangeProvider);
+  ConsumerState<StatisticsScreen> createState() => _StatisticsScreenState();
+}
+
+typedef InsightsScreen = StatisticsScreen;
+
+class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
+  static const Color ink = Color(0xFF151713);
+  static const Color canvas = Color(0xFFF6F7F3);
+  static const Color lime = Color(0xFFB9F36B);
+  static const Color muted = Color(0xFF858A80);
+  static const Color border = Color(0xFFECEEE8);
+
+  static const List<Color> categoryPalette = [
+    Color(0xFF7B91D5),
+    Color(0xFFE5A65C),
+    Color(0xFF70A88A),
+    Color(0xFF9B80C9),
+    Color(0xFFF27A7A),
+    Color(0xFFB9F36B),
+  ];
+
+  String _currencySymbol(String code) {
+    switch (code.toUpperCase()) {
+      case 'INR':
+        return '₹';
+      case 'USD':
+        return '\$';
+      case 'EUR':
+        return '€';
+      case 'GBP':
+        return '£';
+      case 'AED':
+        return 'AED ';
+      default:
+        return '$code ';
+    }
+  }
+
+  String _formatAmount(int minorUnits, String symbol) {
+    final major = minorUnits / 100.0;
+    final parts = major.toStringAsFixed(2).split('.');
+    final whole = parts[0].replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (Match m) => '${m[1]},',
+    );
+    if (parts[1] == '00') {
+      return '$symbol$whole';
+    }
+    return '$symbol$whole.${parts[1]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentRange = ref.watch(timeRangeProvider);
     final statsAsync = ref.watch(statisticsProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final trendAsync = ref.watch(monthlyTrendProvider);
+    final history = ref.watch(transactionHistoryProvider).value ?? [];
+    final currencyCode = ref.watch(primaryCurrencyProvider).asData?.value ?? 'INR';
+    final currencySymbol = _currencySymbol(currencyCode);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F11),
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(-0.2, -0.6),
-            radius: 1.3,
-            colors: isDark
-                ? const [Color(0xFF1E40AF), Color(0xFF0F0F11)]
-                : [context.appColors.primaryAction.withValues(alpha: 0.1), const Color(0xFF0F0F11)],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildAppBar(context),
-              _buildTimeRangeSelector(context, ref, range, isDark),
-              const SizedBox(height: 16),
-              Expanded(
-                child: statsAsync.when(
-                  loading: () => const AppLoadingState(),
-                  error: (e, _) => Center(child: Text('Error: $e', style: const TextStyle(color: Colors.white))),
-                  data: (stats) {
-                    return ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
+      backgroundColor: canvas,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: statsAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator(color: ink)),
+                error: (err, _) => Center(child: Text('Error loading insights: $err')),
+                data: (stats) {
+                  final trends = trendAsync.asData?.value ?? [];
+
+                  // Compute average transaction and count from history
+                  final expenseEntries = history.where((e) => e.type.index == 1).toList();
+                  final expenseCount = expenseEntries.length;
+                  final avgMinor = expenseCount > 0
+                      ? (stats.totalExpensesMinorUnits ~/ expenseCount)
+                      : 0;
+
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildSummaryCard(context, stats, isDark),
-                        const SizedBox(height: 32),
-                        const Text(
-                          'Spending by Category',
-                          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 20),
-                        if (stats.expenseByCategory.isEmpty)
-                          const AppEmptyState(
-                            icon: Icons.pie_chart_outline,
-                            title: 'No expenses',
-                            subtitle: 'No expenses recorded in this period.',
-                          )
-                        else
-                          ...stats.expenseByCategory.map((c) => _buildCategoryBar(context, c, stats.totalExpensesMinorUnits, isDark)),
+                        _header(context),
+                        const SizedBox(height: 29),
+                        _intro(),
+                        const SizedBox(height: 21),
+                        _periodSelector(currentRange),
+                        const SizedBox(height: 19),
+                        _overviewCard(stats, currencySymbol),
+                        const SizedBox(height: 26),
+                        _sectionTitle('Spending breakdown', 'By bucket'),
+                        const SizedBox(height: 15),
+                        _spendingCard(stats, currencySymbol),
+                        const SizedBox(height: 25),
+                        _sectionTitle('Monthly trend', 'Last 6 months'),
+                        const SizedBox(height: 15),
+                        _trendCard(trends),
+                        const SizedBox(height: 25),
+                        _sectionTitle('Spending highlights', _rangeTitle(currentRange)),
+                        const SizedBox(height: 14),
+                        _highlightCard(stats, avgMinor, expenseCount, currencySymbol),
                       ],
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
-            ],
-          ),
+            ),
+            if (!widget.isEmbeddedInShell) _bottomNav(),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildAppBar(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: const Color(0xFF1C1C1E),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-              ),
-              child: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 16),
-            ),
+  String _rangeTitle(TimeRange range) {
+    switch (range) {
+      case TimeRange.thisWeek:
+        return 'This week';
+      case TimeRange.thisMonth:
+        return 'This month';
+      case TimeRange.threeMonths:
+        return '3 months';
+      case TimeRange.thisYear:
+        return 'This year';
+      case TimeRange.lastMonth:
+        return 'Last month';
+      case TimeRange.allTime:
+        return 'All time';
+    }
+  }
+
+  Widget _header(BuildContext context) {
+    final canPop = Navigator.canPop(context);
+    return Row(
+      children: [
+        if (canPop) ...[
+          _iconButton(
+            Icons.arrow_back_rounded,
+            onTap: () => Navigator.maybePop(context),
           ),
-          const SizedBox(width: 16),
-          const Text(
-            'Statistics',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.3,
-            ),
-          ),
+          const SizedBox(width: 10),
         ],
-      ),
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: ink,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(Icons.grid_view_rounded, color: lime, size: 21),
+        ),
+        const SizedBox(width: 10),
+        const Text(
+          'alloc',
+          style: TextStyle(
+            color: ink,
+            fontSize: 23,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -1.2,
+          ),
+        ),
+        const Spacer(),
+        _iconButton(
+          Icons.ios_share_rounded,
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Insights report ready to export')),
+            );
+          },
+        ),
+      ],
     );
   }
 
-  Widget _buildTimeRangeSelector(BuildContext context, WidgetRef ref, TimeRange current, bool isDark) {
+  Widget _intro() {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Your insights',
+          style: TextStyle(
+            color: ink,
+            fontSize: 31,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -1.2,
+          ),
+        ),
+        SizedBox(height: 7),
+        Text(
+          'Understand your money. Make better decisions.',
+          style: TextStyle(color: muted, fontSize: 13),
+        ),
+      ],
+    );
+  }
+
+  Widget _periodSelector(TimeRange current) {
+    final periods = [
+      ('This week', TimeRange.thisWeek),
+      ('This month', TimeRange.thisMonth),
+      ('3 months', TimeRange.threeMonths),
+      ('This year', TimeRange.thisYear),
+    ];
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Row(
-        children: TimeRange.values.map((r) {
-          final isSelected = r == current;
-          final name = r.name.replaceAllMapped(RegExp(r'[A-Z]'), (m) => ' ${m.group(0)}').trim();
-          final displayName = name[0].toUpperCase() + name.substring(1);
-          
+        children: periods.map((p) {
+          final selected = current == p.$2;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(
-                displayName,
-                style: TextStyle(
-                  color: isSelected ? Colors.black : Colors.white70,
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            child: GestureDetector(
+              onTap: () => ref.read(timeRangeProvider.notifier).setRange(p.$2),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+                decoration: BoxDecoration(
+                  color: selected ? ink : Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: selected ? ink : const Color(0xFFE7E9E2),
+                  ),
                 ),
-              ),
-              selected: isSelected,
-              showCheckmark: false,
-              onSelected: (_) => ref.read(timeRangeProvider.notifier).setRange(r),
-              backgroundColor: isDark ? Colors.white.withValues(alpha: 0.05) : context.appColors.surface.withValues(alpha: 0.1),
-              selectedColor: const Color(0xFF34D399),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: isSelected ? Colors.transparent : Colors.white.withValues(alpha: 0.1)),
+                child: Text(
+                  p.$1,
+                  style: TextStyle(
+                    color: selected ? Colors.white : muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           );
@@ -143,117 +259,631 @@ class StatisticsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSummaryCard(BuildContext context, StatisticsState stats, bool isDark) {
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF151E2E) : context.appColors.surfaceElevated,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.06) : context.appColors.border),
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Income', style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 8),
-                AppBalanceDisplay(
-                  minorUnits: stats.totalIncomeMinorUnits,
-                  valueStyle: const TextStyle(color: Color(0xFF34D399), fontSize: 24, fontWeight: FontWeight.w800),
-                ),
-              ],
+  Widget _overviewCard(StatisticsState stats, String currencySymbol) {
+    final income = stats.totalIncomeMinorUnits;
+    final expenses = stats.totalExpensesMinorUnits;
+    final net = income - expenses;
+    final isPositive = net >= 0;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: ink,
+        borderRadius: BorderRadius.circular(25),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'CASH FLOW OVERVIEW',
+            style: TextStyle(
+              color: Colors.white60,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF151E2E) : context.appColors.surfaceElevated,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.06) : context.appColors.border),
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Expenses', style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 8),
-                AppBalanceDisplay(
-                  minorUnits: stats.totalExpensesMinorUnits,
-                  valueStyle: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+          const SizedBox(height: 19),
+          Row(
+            children: [
+              Expanded(
+                child: _FlowValue(
+                  label: 'Income',
+                  amount: _formatAmount(income, currencySymbol),
+                  color: lime,
+                  icon: Icons.arrow_downward_rounded,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _FlowValue(
+                  label: 'Expenses',
+                  amount: _formatAmount(expenses, currencySymbol),
+                  color: const Color(0xFFFFB4A8),
+                  icon: Icons.arrow_upward_rounded,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Container(height: 1, color: Colors.white12),
+          const SizedBox(height: 17),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Net cash flow',
+                      style: TextStyle(color: Colors.white60, fontSize: 11),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      (isPositive ? '+' : '') + _formatAmount(net, currencySymbol),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.7,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isPositive ? lime.withOpacity(0.13) : const Color(0xFFFFB4A8).withOpacity(0.13),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      isPositive ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                      color: isPositive ? lime : const Color(0xFFFFB4A8),
+                      size: 15,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      isPositive ? 'Positive' : 'Deficit',
+                      style: TextStyle(
+                        color: isPositive ? lime : const Color(0xFFFFB4A8),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String title, String trailing) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: ink,
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+          ),
+        ),
+        Text(
+          trailing,
+          style: const TextStyle(
+            color: muted,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildCategoryBar(BuildContext context, CategorySpending spending, int totalExpenses, bool isDark) {
-    final ratio = totalExpenses > 0 ? (spending.totalAmountMinorUnits / totalExpenses).clamp(0.0, 1.0) : 0.0;
-    
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
+  Widget _spendingCard(StatisticsState stats, String currencySymbol) {
+    final categories = stats.expenseByCategory;
+    final total = stats.totalExpensesMinorUnits;
+
+    final values = <double>[];
+    for (final c in categories) {
+      if (total > 0) {
+        values.add(c.totalAmountMinorUnits / total);
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: border),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: Text(
-                  spending.categoryName, 
-                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _formatAmount(total, currencySymbol),
+                      style: const TextStyle(
+                        color: ink,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Total expenses',
+                      style: TextStyle(color: muted, fontSize: 11),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  AppBalanceDisplay(
-                    minorUnits: spending.totalAmountMinorUnits,
-                    valueStyle: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+              SizedBox(
+                width: 90,
+                height: 90,
+                child: CustomPaint(
+                  painter: _DonutPainter(
+                    values: values,
+                    colors: categoryPalette,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${(ratio * 100).toStringAsFixed(0)}%',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 13, fontWeight: FontWeight.w600),
+                  child: Center(
+                    child: Text(
+                      '${categories.length}',
+                      style: const TextStyle(
+                        color: ink,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
-                ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Container(
-            height: 12,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF2C2C2E) : context.appColors.border,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: ratio,
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF7C6FFB), Color(0xFF9F94FF)]),
-                  borderRadius: BorderRadius.circular(6),
-                  boxShadow: [
-                    BoxShadow(color: const Color(0xFF7C6FFB).withValues(alpha: 0.4), blurRadius: 6, offset: const Offset(0, 2))
-                  ]
-                ),
+          const SizedBox(height: 18),
+          const Divider(color: border, height: 1),
+          const SizedBox(height: 17),
+          if (categories.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'No expenses recorded in this period',
+                style: TextStyle(color: muted, fontSize: 12),
               ),
+            )
+          else
+            for (int i = 0; i < categories.length; i++) ...[
+              _spendingRow(
+                color: categoryPalette[i % categoryPalette.length],
+                title: categories[i].categoryName,
+                amount: _formatAmount(categories[i].totalAmountMinorUnits, currencySymbol),
+                percent: total > 0
+                    ? '${((categories[i].totalAmountMinorUnits / total) * 100).round()}%'
+                    : '0%',
+                last: i == categories.length - 1,
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _spendingRow({
+    required Color color,
+    required String title,
+    required String amount,
+    required String percent,
+    bool last = false,
+  }) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 15),
+      child: Row(
+        children: [
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            amount,
+            style: const TextStyle(
+              color: ink,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(width: 13),
+          SizedBox(
+            width: 35,
+            child: Text(
+              percent,
+              textAlign: TextAlign.end,
+              style: const TextStyle(color: muted, fontSize: 10),
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _trendCard(List<MonthlyTrendItem> trends) {
+    // Determine the max amount among trends for scaling
+    int maxAmount = 1;
+    for (final t in trends) {
+      if (t.incomeMinorUnits > maxAmount) maxAmount = t.incomeMinorUnits;
+      if (t.expensesMinorUnits > maxAmount) maxAmount = t.expensesMinorUnits;
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(17, 18, 17, 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              _LegendDot(color: ink, label: 'Income'),
+              SizedBox(width: 17),
+              _LegendDot(color: lime, label: 'Expenses'),
+            ],
+          ),
+          const SizedBox(height: 22),
+          SizedBox(
+            height: 145,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: trends.map((bar) {
+                final incomeFactor = (bar.incomeMinorUnits / maxAmount).clamp(0.04, 1.0);
+                final expenseFactor = (bar.expensesMinorUnits / maxAmount).clamp(0.04, 1.0);
+
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    SizedBox(
+                      height: 112,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          _chartBar(incomeFactor, ink),
+                          const SizedBox(width: 4),
+                          _chartBar(expenseFactor, lime),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      bar.monthLabel,
+                      style: const TextStyle(color: muted, fontSize: 10),
+                    ),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chartBar(double factor, Color color) {
+    return Container(
+      width: 11,
+      height: 112 * factor,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(5),
+        ),
+      ),
+    );
+  }
+
+  Widget _highlightCard(
+    StatisticsState stats,
+    int avgExpenseMinor,
+    int expenseCount,
+    String currencySymbol,
+  ) {
+    final largestCategory = stats.expenseByCategory.isNotEmpty
+        ? stats.expenseByCategory.first.categoryName
+        : 'None';
+    final largestAmount = stats.expenseByCategory.isNotEmpty
+        ? _formatAmount(stats.expenseByCategory.first.totalAmountMinorUnits, currencySymbol)
+        : _formatAmount(0, currencySymbol);
+
+    final unspentMinor = stats.totalIncomeMinorUnits > stats.totalExpensesMinorUnits
+        ? stats.totalIncomeMinorUnits - stats.totalExpensesMinorUnits
+        : 0;
+
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        children: [
+          _highlightRow(
+            Icons.shopping_bag_outlined,
+            'Largest expense category',
+            largestCategory,
+            largestAmount,
+          ),
+          const SizedBox(height: 16),
+          _highlightRow(
+            Icons.receipt_long_outlined,
+            'Average transaction',
+            'Across $expenseCount ${expenseCount == 1 ? 'expense' : 'expenses'}',
+            _formatAmount(avgExpenseMinor, currencySymbol),
+          ),
+          const SizedBox(height: 16),
+          _highlightRow(
+            Icons.savings_outlined,
+            'Income not spent',
+            'Remaining in buckets',
+            _formatAmount(unspentMinor, currencySymbol),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _highlightRow(
+    IconData icon,
+    String title,
+    String subtitle,
+    String value,
+  ) {
+    return Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0F2EC),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: ink, size: 19),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: ink,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: const TextStyle(color: muted, fontSize: 10),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            color: ink,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _iconButton(IconData icon, {VoidCallback? onTap}) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: border),
+          ),
+          child: Icon(icon, color: ink, size: 19),
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomNav() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: border)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _navItem(Icons.home_rounded, 'Home', 0),
+          _navItem(Icons.receipt_long_rounded, 'Activity', 1),
+          _navItem(Icons.pie_chart_rounded, 'Buckets', 2),
+          _navItem(Icons.flag_rounded, 'Goals', 3),
+          _navItem(Icons.person_rounded, 'Profile', 4),
+        ],
+      ),
+    );
+  }
+
+  Widget _navItem(IconData icon, String label, int index) {
+    return GestureDetector(
+      onTap: widget.onNavigateTo != null ? () => widget.onNavigateTo!(index) : null,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 21, color: muted),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w500,
+              color: muted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FlowValue extends StatelessWidget {
+  final String label;
+  final String amount;
+  final Color color;
+  final IconData icon;
+
+  const _FlowValue({
+    required this.label,
+    required this.amount,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: color, size: 15),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white60, fontSize: 11),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          amount,
+          style: TextStyle(
+            color: color,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(
+            color: _StatisticsScreenState.muted,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DonutPainter extends CustomPainter {
+  final List<double> values;
+  final List<Color> colors;
+
+  _DonutPainter({required this.values, required this.colors});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final rect = Rect.fromCircle(center: center, radius: 37);
+
+    final background = Paint()
+      ..color = const Color(0xFFEFF1EB)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10;
+
+    canvas.drawCircle(center, 37, background);
+
+    if (values.isEmpty) return;
+
+    double start = -1.5708;
+    const total = 6.28318;
+
+    for (int i = 0; i < values.length; i++) {
+      final sweep = total * values[i];
+      if (sweep <= 0.001) continue;
+      final paint = Paint()
+        ..color = colors[i % colors.length]
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round;
+
+      canvas.drawArc(rect, start, sweep > 0.04 ? sweep - 0.035 : sweep, false, paint);
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutPainter oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.colors != colors;
 }

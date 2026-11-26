@@ -120,3 +120,12 @@ final allocationBreakdownProvider =
           ))
       .toList();
 });
+
+/// Map of categoryId -> spent amount in minor units this month.
+final categorySpendingMapProvider = FutureProvider<Map<String, int>>((ref) async {
+  final balanceService = ref.watch(balanceServiceProvider);
+  final now = DateTime.now();
+  final startOfMonth = DateTime(now.year, now.month, 1);
+  final spendings = await balanceService.getExpenseByCategory(start: startOfMonth);
+  return {for (final s in spendings) s.categoryId: s.totalAmountMinorUnits};
+});

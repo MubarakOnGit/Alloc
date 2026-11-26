@@ -11,6 +11,11 @@ final categoryBalanceProvider = FutureProvider.family<int, String>((ref, categor
   return balanceService.getCategoryBalance(categoryId);
 });
 
+final accountBalanceProvider = FutureProvider.family<int, String>((ref, accountId) async {
+  final balanceService = ref.watch(balanceServiceProvider);
+  return balanceService.getAccountBalance(accountId);
+});
+
 final totalIncomeProvider = FutureProvider<int>((ref) async {
   final balanceService = ref.watch(balanceServiceProvider);
   return balanceService.getTotalIncome();

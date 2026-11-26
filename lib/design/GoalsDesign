@@ -1,0 +1,563 @@
+
+// import 'package:flutter/material.dart';
+
+// const Color ink = Color(0xFF151713);
+// const Color canvas = Color(0xFFF6F7F3);
+// const Color lime = Color(0xFFB9F36B);
+// const Color muted = Color(0xFF858A80);
+
+// class GoalsScreen extends StatelessWidget {
+//   const GoalsScreen({super.key});
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(
+//       backgroundColor: canvas,
+//       body: SafeArea(
+//         child: Column(
+//           children: [
+//             Expanded(
+//               child: SingleChildScrollView(
+//                 padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
+//                 child: Column(
+//                   crossAxisAlignment: CrossAxisAlignment.start,
+//                   children: [
+//                     _header(),
+//                     const SizedBox(height: 30),
+//                     _intro(),
+//                     const SizedBox(height: 22),
+//                     _summaryCard(),
+//                     const SizedBox(height: 26),
+//                     _sectionHeader('Your goals', '3 active'),
+//                     const SizedBox(height: 14),
+//                     _goalCard(
+//                       icon: Icons.flight_takeoff_rounded,
+//                       title: 'India trip',
+//                       subtitle: 'Travel & experiences',
+//                       saved: '₹32,000',
+//                       target: '₹50,000',
+//                       progress: 0.64,
+//                       deadline: '15 Jan 2027',
+//                       color: const Color(0xFFE9E5FF),
+//                       iconColor: const Color(0xFF7565C7),
+//                     ),
+//                     const SizedBox(height: 13),
+//                     _goalCard(
+//                       icon: Icons.laptop_mac_rounded,
+//                       title: 'New MacBook',
+//                       subtitle: 'Personal technology',
+//                       saved: '₹45,000',
+//                       target: '₹1,20,000',
+//                       progress: 0.375,
+//                       deadline: '30 Apr 2027',
+//                       color: const Color(0xFFE2EDF9),
+//                       iconColor: const Color(0xFF4B79A9),
+//                     ),
+//                     const SizedBox(height: 13),
+//                     _goalCard(
+//                       icon: Icons.home_rounded,
+//                       title: 'Home setup',
+//                       subtitle: 'Future home essentials',
+//                       saved: '₹18,000',
+//                       target: '₹40,000',
+//                       progress: 0.45,
+//                       deadline: '01 Aug 2027',
+//                       color: const Color(0xFFF9EBD9),
+//                       iconColor: const Color(0xFFB47C3E),
+//                     ),
+//                     const SizedBox(height: 24),
+//                     _reserveCard(),
+//                     const SizedBox(height: 24),
+//                     _allocationInfo(),
+//                     const SizedBox(height: 22),
+//                     _createButton(),
+//                   ],
+//                 ),
+//               ),
+//             ),
+//             _bottomNav(),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _header() {
+//     return Row(
+//       children: [
+//         Container(
+//           width: 38,
+//           height: 38,
+//           decoration: BoxDecoration(
+//             color: ink,
+//             borderRadius: BorderRadius.circular(12),
+//           ),
+//           child: const Icon(Icons.grid_view_rounded,
+//               color: lime, size: 21),
+//         ),
+//         const SizedBox(width: 10),
+//         const Text(
+//           'alloc',
+//           style: TextStyle(
+//             fontSize: 23,
+//             fontWeight: FontWeight.w800,
+//             letterSpacing: -1.2,
+//             color: ink,
+//           ),
+//         ),
+//         const Spacer(),
+//         _iconButton(Icons.more_horiz_rounded),
+//       ],
+//     );
+//   }
+
+//   Widget _intro() {
+//     return Column(
+//       crossAxisAlignment: CrossAxisAlignment.start,
+//       children: [
+//         const Text(
+//           'Your goals',
+//           style: TextStyle(
+//             fontSize: 31,
+//             fontWeight: FontWeight.w800,
+//             letterSpacing: -1.2,
+//             color: ink,
+//           ),
+//         ),
+//         const SizedBox(height: 7),
+//         Text(
+//           'Give your future plans a place in your budget.',
+//           style: TextStyle(fontSize: 14, color: muted),
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _summaryCard() {
+//     return Container(
+//       width: double.infinity,
+//       padding: const EdgeInsets.all(21),
+//       decoration: BoxDecoration(
+//         color: ink,
+//         borderRadius: BorderRadius.circular(25),
+//       ),
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           Row(
+//             children: [
+//               const Text(
+//                 'TOTAL GOAL SAVINGS',
+//                 style: TextStyle(
+//                   color: Colors.white60,
+//                   fontSize: 10,
+//                   fontWeight: FontWeight.w700,
+//                   letterSpacing: 1.2,
+//                 ),
+//               ),
+//               const Spacer(),
+//               Container(
+//                 padding: const EdgeInsets.symmetric(
+//                     horizontal: 10, vertical: 6),
+//                 decoration: BoxDecoration(
+//                   color: Colors.white.withOpacity(0.1),
+//                   borderRadius: BorderRadius.circular(20),
+//                 ),
+//                 child: const Text(
+//                   '3 active goals',
+//                   style: TextStyle(color: Colors.white70, fontSize: 10),
+//                 ),
+//               ),
+//             ],
+//           ),
+//           const SizedBox(height: 13),
+//           const Text(
+//             '₹95,000',
+//             style: TextStyle(
+//               color: Colors.white,
+//               fontSize: 34,
+//               fontWeight: FontWeight.w800,
+//               letterSpacing: -1.3,
+//             ),
+//           ),
+//           const SizedBox(height: 5),
+//           const Text(
+//             'of ₹2,10,000 total targets',
+//             style: TextStyle(color: Colors.white54, fontSize: 12),
+//           ),
+//           const SizedBox(height: 20),
+//           ClipRRect(
+//             borderRadius: BorderRadius.circular(20),
+//             child: const LinearProgressIndicator(
+//               value: 0.45,
+//               minHeight: 7,
+//               backgroundColor: Color(0xFF41443D),
+//               valueColor: AlwaysStoppedAnimation<Color>(lime),
+//             ),
+//           ),
+//           const SizedBox(height: 10),
+//           const Row(
+//             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//             children: [
+//               Text('45% saved',
+//                   style: TextStyle(color: lime, fontSize: 11)),
+//               Text('₹1,15,000 remaining',
+//                   style: TextStyle(color: Colors.white60, fontSize: 11)),
+//             ],
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _sectionHeader(String title, String trailing) {
+//     return Row(
+//       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//       children: [
+//         Text(
+//           title,
+//           style: const TextStyle(
+//             color: ink,
+//             fontSize: 19,
+//             fontWeight: FontWeight.w800,
+//             letterSpacing: -0.5,
+//           ),
+//         ),
+//         Text(
+//           trailing,
+//           style: const TextStyle(
+//             color: muted,
+//             fontSize: 12,
+//             fontWeight: FontWeight.w600,
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _goalCard({
+//     required IconData icon,
+//     required String title,
+//     required String subtitle,
+//     required String saved,
+//     required String target,
+//     required double progress,
+//     required String deadline,
+//     required Color color,
+//     required Color iconColor,
+//   }) {
+//     return Container(
+//       padding: const EdgeInsets.all(17),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(21),
+//         border: Border.all(color: const Color(0xFFECEEE8)),
+//       ),
+//       child: Column(
+//         children: [
+//           Row(
+//             children: [
+//               Container(
+//                 width: 45,
+//                 height: 45,
+//                 decoration: BoxDecoration(
+//                   color: color,
+//                   borderRadius: BorderRadius.circular(15),
+//                 ),
+//                 child: Icon(icon, color: iconColor, size: 22),
+//               ),
+//               const SizedBox(width: 12),
+//               Expanded(
+//                 child: Column(
+//                   crossAxisAlignment: CrossAxisAlignment.start,
+//                   children: [
+//                     Text(
+//                       title,
+//                       style: const TextStyle(
+//                         fontSize: 15,
+//                         fontWeight: FontWeight.w800,
+//                         color: ink,
+//                       ),
+//                     ),
+//                     const SizedBox(height: 3),
+//                     Text(
+//                       subtitle,
+//                       style: const TextStyle(color: muted, fontSize: 11),
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//               const Icon(Icons.more_horiz_rounded,
+//                   color: muted, size: 22),
+//             ],
+//           ),
+//           const SizedBox(height: 20),
+//           Row(
+//             crossAxisAlignment: CrossAxisAlignment.end,
+//             children: [
+//               Text(
+//                 saved,
+//                 style: const TextStyle(
+//                   color: ink,
+//                   fontSize: 21,
+//                   fontWeight: FontWeight.w800,
+//                   letterSpacing: -0.7,
+//                 ),
+//               ),
+//               const SizedBox(width: 5),
+//               Padding(
+//                 padding: const EdgeInsets.only(bottom: 3),
+//                 child: Text(
+//                   '/ $target',
+//                   style: const TextStyle(color: muted, fontSize: 12),
+//                 ),
+//               ),
+//               const Spacer(),
+//               Text(
+//                 '${(progress * 100).round()}%',
+//                 style: const TextStyle(
+//                   color: ink,
+//                   fontWeight: FontWeight.w800,
+//                   fontSize: 13,
+//                 ),
+//               ),
+//             ],
+//           ),
+//           const SizedBox(height: 11),
+//           ClipRRect(
+//             borderRadius: BorderRadius.circular(20),
+//             child: LinearProgressIndicator(
+//               value: progress,
+//               minHeight: 7,
+//               backgroundColor: const Color(0xFFF0F1ED),
+//               valueColor: const AlwaysStoppedAnimation<Color>(ink),
+//             ),
+//           ),
+//           const SizedBox(height: 13),
+//           Row(
+//             children: [
+//               const Icon(Icons.flag_outlined, size: 14, color: muted),
+//               const SizedBox(width: 5),
+//               Text(
+//                 'Target: $deadline',
+//                 style: const TextStyle(color: muted, fontSize: 11),
+//               ),
+//               const Spacer(),
+//               const Text(
+//                 'View details',
+//                 style: TextStyle(
+//                   color: ink,
+//                   fontWeight: FontWeight.w700,
+//                   fontSize: 11,
+//                 ),
+//               ),
+//               const SizedBox(width: 3),
+//               const Icon(Icons.arrow_forward_rounded,
+//                   size: 13, color: ink),
+//             ],
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _reserveCard() {
+//     return Container(
+//       padding: const EdgeInsets.all(18),
+//       decoration: BoxDecoration(
+//         color: const Color(0xFFEAF4DE),
+//         borderRadius: BorderRadius.circular(22),
+//       ),
+//       child: Row(
+//         children: [
+//           Container(
+//             width: 46,
+//             height: 46,
+//             decoration: BoxDecoration(
+//               color: Colors.white.withOpacity(0.8),
+//               borderRadius: BorderRadius.circular(15),
+//             ),
+//             child: const Icon(Icons.savings_outlined,
+//                 color: Color(0xFF547A36), size: 23),
+//           ),
+//           const SizedBox(width: 13),
+//           const Expanded(
+//             child: Column(
+//               crossAxisAlignment: CrossAxisAlignment.start,
+//               children: [
+//                 Text(
+//                   'Goal Reserve',
+//                   style: TextStyle(
+//                     color: ink,
+//                     fontWeight: FontWeight.w800,
+//                     fontSize: 14,
+//                   ),
+//                 ),
+//                 SizedBox(height: 4),
+//                 Text(
+//                   'Unassigned goal funds',
+//                   style: TextStyle(color: Color(0xFF64745A), fontSize: 11),
+//                 ),
+//               ],
+//             ),
+//           ),
+//           const Column(
+//             crossAxisAlignment: CrossAxisAlignment.end,
+//             children: [
+//               Text(
+//                 '₹5,000',
+//                 style: TextStyle(
+//                   color: ink,
+//                   fontSize: 17,
+//                   fontWeight: FontWeight.w800,
+//                 ),
+//               ),
+//               SizedBox(height: 4),
+//               Text(
+//                 'Available',
+//                 style: TextStyle(color: Color(0xFF64745A), fontSize: 10),
+//               ),
+//             ],
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _allocationInfo() {
+//     return Container(
+//       padding: const EdgeInsets.all(16),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(19),
+//         border: Border.all(color: const Color(0xFFECEEE8)),
+//       ),
+//       child: const Row(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           Icon(Icons.account_tree_outlined, color: ink, size: 20),
+//           SizedBox(width: 12),
+//           Expanded(
+//             child: Column(
+//               crossAxisAlignment: CrossAxisAlignment.start,
+//               children: [
+//                 Text(
+//                   'Your goals, your allocation',
+//                   style: TextStyle(
+//                     color: ink,
+//                     fontWeight: FontWeight.w800,
+//                     fontSize: 13,
+//                   ),
+//                 ),
+//                 SizedBox(height: 5),
+//                 Text(
+//                   'A portion of your income can go toward goals. Each goal can have its own internal allocation percentages.',
+//                   style: TextStyle(
+//                     color: muted,
+//                     height: 1.5,
+//                     fontSize: 11,
+//                   ),
+//                 ),
+//               ],
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _createButton() {
+//     return SizedBox(
+//       width: double.infinity,
+//       height: 54,
+//       child: ElevatedButton.icon(
+//         onPressed: () {},
+//         icon: const Icon(Icons.add_rounded, size: 20),
+//         label: const Text(
+//           'Create a goal',
+//           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+//         ),
+//         style: ElevatedButton.styleFrom(
+//           backgroundColor: ink,
+//           foregroundColor: Colors.white,
+//           elevation: 0,
+//           shape: RoundedRectangleBorder(
+//             borderRadius: BorderRadius.circular(17),
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _iconButton(IconData icon) {
+//     return Container(
+//       width: 40,
+//       height: 40,
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(13),
+//         border: Border.all(color: const Color(0xFFECEEE8)),
+//       ),
+//       child: Icon(icon, color: ink, size: 21),
+//     );
+//   }
+
+//   Widget _bottomNav() {
+//     return Container(
+//       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+//       decoration: const BoxDecoration(
+//         color: Colors.white,
+//         border: Border(top: BorderSide(color: Color(0xFFECEEE8))),
+//       ),
+//       child: const Row(
+//         mainAxisAlignment: MainAxisAlignment.spaceAround,
+//         children: [
+//           _NavItem(icon: Icons.home_outlined, label: 'Home'),
+//           _NavItem(icon: Icons.receipt_long_outlined, label: 'Activity'),
+//           _NavItem(icon: Icons.account_balance_wallet_outlined,
+//               label: 'Buckets'),
+//           _NavItem(icon: Icons.flag_rounded, label: 'Goals', active: true),
+//           _NavItem(icon: Icons.person_outline_rounded, label: 'Profile'),
+//         ],
+//       ),
+//     );
+//   }
+// }
+
+// class _NavItem extends StatelessWidget {
+//   final IconData icon;
+//   final String label;
+//   final bool active;
+
+//   const _NavItem({
+//     required this.icon,
+//     required this.label,
+//     this.active = false,
+//   });
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Column(
+//       mainAxisSize: MainAxisSize.min,
+//       children: [
+//         Icon(icon, size: 21, color: active ? ink : muted),
+//         const SizedBox(height: 5),
+//         Text(
+//           label,
+//           style: TextStyle(
+//             fontSize: 9,
+//             fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+//             color: active ? ink : muted,
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+// }
+
+// void main() {
+//   runApp(const MaterialApp(
+//     debugShowCheckedModeBanner: false,
+//     home: GoalsScreen(),
+//   ));
+// }

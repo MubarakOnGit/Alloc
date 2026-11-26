@@ -71,3 +71,48 @@ final filteredTransactionHistoryProvider = Provider<AsyncValue<List<TransactionH
     return filtered;
   });
 });
+
+class MonthlyTransactionSummary {
+  final int totalIncome;
+  final int totalExpense;
+  final int totalTransfer;
+
+  const MonthlyTransactionSummary({
+    required this.totalIncome,
+    required this.totalExpense,
+    required this.totalTransfer,
+  });
+}
+
+final monthlyTransactionSummaryProvider = Provider<MonthlyTransactionSummary>((ref) {
+  final historyAsync = ref.watch(transactionHistoryProvider);
+  final history = historyAsync.value ?? [];
+  final now = DateTime.now();
+  final currentMonthEntries = history.where(
+    (e) => e.date.year == now.year && e.date.month == now.month,
+  );
+
+  int income = 0;
+  int expense = 0;
+  int transfer = 0;
+
+  for (final e in currentMonthEntries) {
+    switch (e.type) {
+      case TransactionType.income:
+        income += e.amountMinorUnits;
+        break;
+      case TransactionType.expense:
+        expense += e.amountMinorUnits;
+        break;
+      case TransactionType.transfer:
+        transfer += e.amountMinorUnits;
+        break;
+    }
+  }
+
+  return MonthlyTransactionSummary(
+    totalIncome: income,
+    totalExpense: expense,
+    totalTransfer: transfer,
+  );
+});

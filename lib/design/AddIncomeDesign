@@ -1,0 +1,540 @@
+
+// import 'package:flutter/material.dart';
+
+// void main() {
+//   runApp(const AllocIncomeApp());
+// }
+
+// class AllocIncomeApp extends StatelessWidget {
+//   const AllocIncomeApp({super.key});
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return MaterialApp(
+//       debugShowCheckedModeBanner: false,
+//       theme: ThemeData(
+//         useMaterial3: true,
+//         scaffoldBackgroundColor: const Color(0xFFF6F7F4),
+//       ),
+//       home: const AddIncomeScreen(),
+//     );
+//   }
+// }
+
+// class AddIncomeScreen extends StatelessWidget {
+//   const AddIncomeScreen({super.key});
+
+//   static const Color dark = Color(0xFF101110);
+//   static const Color lime = Color(0xFFB9F36B);
+//   static const Color muted = Color(0xFF858982);
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(
+//       body: SafeArea(
+//         child: CustomScrollView(
+//           slivers: [
+//             SliverPadding(
+//               padding: const EdgeInsets.fromLTRB(22, 15, 22, 35),
+//               sliver: SliverList(
+//                 delegate: SliverChildListDelegate([
+//                   _header(context),
+//                   const SizedBox(height: 30),
+//                   _title(),
+//                   const SizedBox(height: 25),
+//                   _amountSection(),
+//                   const SizedBox(height: 24),
+//                   _incomeSource(),
+//                   const SizedBox(height: 16),
+//                   _dateSection(),
+//                   const SizedBox(height: 16),
+//                   _noteSection(),
+//                   const SizedBox(height: 29),
+//                   _allocationHeader(),
+//                   const SizedBox(height: 14),
+//                   _allocationCard(),
+//                   const SizedBox(height: 20),
+//                   _infoBanner(),
+//                   const SizedBox(height: 25),
+//                   _confirmButton(),
+//                   const SizedBox(height: 12),
+//                   _cancelButton(),
+//                 ]),
+//               ),
+//             ),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _header(BuildContext context) {
+//     return Row(
+//       children: [
+//         _iconButton(
+//           Icons.arrow_back_rounded,
+//           onTap: () => Navigator.maybePop(context),
+//         ),
+//         const Spacer(),
+//         const Text(
+//           'NEW INCOME',
+//           style: TextStyle(
+//             fontSize: 11,
+//             letterSpacing: 1.5,
+//             fontWeight: FontWeight.w800,
+//             color: muted,
+//           ),
+//         ),
+//         const Spacer(),
+//         _iconButton(Icons.more_horiz_rounded, onTap: () {}),
+//       ],
+//     );
+//   }
+
+//   Widget _title() {
+//     return const Column(
+//       crossAxisAlignment: CrossAxisAlignment.start,
+//       children: [
+//         Text(
+//           'Add income',
+//           style: TextStyle(
+//             fontSize: 31,
+//             fontWeight: FontWeight.w800,
+//             letterSpacing: -1.2,
+//             color: dark,
+//           ),
+//         ),
+//         SizedBox(height: 6),
+//         Text(
+//           'Give your new money a purpose.',
+//           style: TextStyle(fontSize: 14, color: muted),
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _amountSection() {
+//     return Container(
+//       width: double.infinity,
+//       padding: const EdgeInsets.fromLTRB(20, 20, 20, 23),
+//       decoration: BoxDecoration(
+//         color: dark,
+//         borderRadius: BorderRadius.circular(25),
+//       ),
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           const Text(
+//             'INCOME AMOUNT',
+//             style: TextStyle(
+//               color: Color(0xFFB6B9B2),
+//               fontSize: 11,
+//               fontWeight: FontWeight.w700,
+//               letterSpacing: 1.2,
+//             ),
+//           ),
+//           const SizedBox(height: 19),
+//           const Row(
+//             crossAxisAlignment: CrossAxisAlignment.center,
+//             children: [
+//               Text(
+//                 '₹',
+//                 style: TextStyle(
+//                   color: lime,
+//                   fontSize: 30,
+//                   fontWeight: FontWeight.w600,
+//                 ),
+//               ),
+//               SizedBox(width: 9),
+//               Text(
+//                 '50,000',
+//                 style: TextStyle(
+//                   color: Colors.white,
+//                   fontSize: 43,
+//                   fontWeight: FontWeight.w800,
+//                   letterSpacing: -1.8,
+//                 ),
+//               ),
+//             ],
+//           ),
+//           const SizedBox(height: 18),
+//           Container(height: 1, color: const Color(0xFF343832)),
+//           const SizedBox(height: 13),
+//           const Row(
+//             children: [
+//               Icon(Icons.auto_awesome_rounded, color: lime, size: 15),
+//               SizedBox(width: 7),
+//               Text(
+//                 'Your income will be allocated automatically',
+//                 style: TextStyle(
+//                   color: Color(0xFFCED1CA),
+//                   fontSize: 11,
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _incomeSource() {
+//     return const _InputCard(
+//       label: 'INCOME SOURCE',
+//       child: Row(
+//         children: [
+//           Icon(Icons.work_outline_rounded,
+//               size: 19, color: Color(0xFF74796F)),
+//           SizedBox(width: 11),
+//           Expanded(
+//             child: Text(
+//               'Monthly salary',
+//               style: TextStyle(
+//                 fontSize: 14,
+//                 fontWeight: FontWeight.w600,
+//                 color: Color(0xFF252923),
+//               ),
+//             ),
+//           ),
+//           Icon(Icons.keyboard_arrow_down_rounded,
+//               color: Color(0xFF858982)),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _dateSection() {
+//     return const _InputCard(
+//       label: 'DATE RECEIVED',
+//       child: Row(
+//         children: [
+//           Icon(Icons.calendar_today_rounded,
+//               size: 18, color: Color(0xFF74796F)),
+//           SizedBox(width: 11),
+//           Expanded(
+//             child: Text(
+//               '26 November 2026',
+//               style: TextStyle(
+//                 fontSize: 14,
+//                 fontWeight: FontWeight.w600,
+//                 color: Color(0xFF252923),
+//               ),
+//             ),
+//           ),
+//           Icon(Icons.keyboard_arrow_down_rounded,
+//               color: Color(0xFF858982)),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _noteSection() {
+//     return const _InputCard(
+//       label: 'NOTE (OPTIONAL)',
+//       child: Row(
+//         children: [
+//           Icon(Icons.notes_rounded,
+//               size: 19, color: Color(0xFF74796F)),
+//           SizedBox(width: 11),
+//           Text(
+//             'Add a description...',
+//             style: TextStyle(
+//               fontSize: 13,
+//               color: Color(0xFF9A9E97),
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _allocationHeader() {
+//     return Row(
+//       children: [
+//         const Expanded(
+//           child: Text(
+//             'Allocation preview',
+//             style: TextStyle(
+//               fontSize: 18,
+//               fontWeight: FontWeight.w800,
+//               color: dark,
+//             ),
+//           ),
+//         ),
+//         Container(
+//           padding: const EdgeInsets.symmetric(
+//             horizontal: 10,
+//             vertical: 6,
+//           ),
+//           decoration: BoxDecoration(
+//             color: const Color(0xFFEAF5DC),
+//             borderRadius: BorderRadius.circular(20),
+//           ),
+//           child: const Text(
+//             '100% allocated',
+//             style: TextStyle(
+//               fontSize: 10,
+//               fontWeight: FontWeight.w800,
+//               color: Color(0xFF42552E),
+//             ),
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _allocationCard() {
+//     return Container(
+//       padding: const EdgeInsets.all(17),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(22),
+//         border: Border.all(color: const Color(0xFFECEEE9)),
+//       ),
+//       child: Column(
+//         children: const [
+//           _AllocationRow(
+//             icon: Icons.home_rounded,
+//             name: 'Necessary',
+//             percentage: '40%',
+//             amount: '₹20,000',
+//             color: Color(0xFFB9F36B),
+//           ),
+//           SizedBox(height: 19),
+//           _AllocationRow(
+//             icon: Icons.savings_rounded,
+//             name: 'Savings',
+//             percentage: '40%',
+//             amount: '₹20,000',
+//             color: Color(0xFF9DC5FF),
+//           ),
+//           SizedBox(height: 19),
+//           _AllocationRow(
+//             icon: Icons.shield_rounded,
+//             name: 'Backup',
+//             percentage: '10%',
+//             amount: '₹5,000',
+//             color: Color(0xFFFFC58A),
+//           ),
+//           SizedBox(height: 19),
+//           _AllocationRow(
+//             icon: Icons.favorite_rounded,
+//             name: 'Giving',
+//             percentage: '5%',
+//             amount: '₹2,500',
+//             color: Color(0xFFE6A9C5),
+//           ),
+//           SizedBox(height: 19),
+//           _AllocationRow(
+//             icon: Icons.spa_rounded,
+//             name: 'Lifestyle',
+//             percentage: '5%',
+//             amount: '₹2,500',
+//             color: Color(0xFFC3B3FF),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _infoBanner() {
+//     return Container(
+//       padding: const EdgeInsets.all(14),
+//       decoration: BoxDecoration(
+//         color: const Color(0xFFEAF5DC),
+//         borderRadius: BorderRadius.circular(16),
+//       ),
+//       child: const Row(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           Icon(Icons.info_outline_rounded,
+//               color: Color(0xFF50663B), size: 19),
+//           SizedBox(width: 10),
+//           Expanded(
+//             child: Text(
+//               'Your allocation percentages come from your bucket settings. You can change them in Manage Buckets.',
+//               style: TextStyle(
+//                 fontSize: 11,
+//                 height: 1.5,
+//                 color: Color(0xFF50663B),
+//               ),
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _confirmButton() {
+//     return SizedBox(
+//       width: double.infinity,
+//       height: 56,
+//       child: ElevatedButton(
+//         onPressed: () {},
+//         style: ElevatedButton.styleFrom(
+//           backgroundColor: dark,
+//           foregroundColor: Colors.white,
+//           elevation: 0,
+//           shape: RoundedRectangleBorder(
+//             borderRadius: BorderRadius.circular(17),
+//           ),
+//         ),
+//         child: const Row(
+//           mainAxisAlignment: MainAxisAlignment.center,
+//           children: [
+//             Text(
+//               'Confirm income',
+//               style: TextStyle(
+//                 fontSize: 14,
+//                 fontWeight: FontWeight.w800,
+//               ),
+//             ),
+//             SizedBox(width: 9),
+//             Icon(Icons.arrow_forward_rounded, size: 18),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _cancelButton() {
+//     return SizedBox(
+//       width: double.infinity,
+//       height: 47,
+//       child: TextButton(
+//         onPressed: () {},
+//         child: const Text(
+//           'Cancel',
+//           style: TextStyle(
+//             fontSize: 13,
+//             fontWeight: FontWeight.w700,
+//             color: muted,
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _iconButton(
+//     IconData icon, {
+//     required VoidCallback onTap,
+//   }) {
+//     return Material(
+//       color: Colors.white,
+//       borderRadius: BorderRadius.circular(13),
+//       child: InkWell(
+//         onTap: onTap,
+//         borderRadius: BorderRadius.circular(13),
+//         child: SizedBox(
+//           height: 42,
+//           width: 42,
+//           child: Icon(icon, size: 20, color: dark),
+//         ),
+//       ),
+//     );
+//   }
+// }
+
+// class _InputCard extends StatelessWidget {
+//   final String label;
+//   final Widget child;
+
+//   const _InputCard({
+//     required this.label,
+//     required this.child,
+//   });
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Container(
+//       width: double.infinity,
+//       padding: const EdgeInsets.all(16),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(17),
+//         border: Border.all(color: const Color(0xFFECEEE9)),
+//       ),
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           Text(
+//             label,
+//             style: const TextStyle(
+//               fontSize: 10,
+//               letterSpacing: 0.9,
+//               fontWeight: FontWeight.w800,
+//               color: Color(0xFF92968F),
+//             ),
+//           ),
+//           const SizedBox(height: 13),
+//           child,
+//         ],
+//       ),
+//     );
+//   }
+// }
+
+// class _AllocationRow extends StatelessWidget {
+//   final IconData icon;
+//   final String name;
+//   final String percentage;
+//   final String amount;
+//   final Color color;
+
+//   const _AllocationRow({
+//     required this.icon,
+//     required this.name,
+//     required this.percentage,
+//     required this.amount,
+//     required this.color,
+//   });
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Row(
+//       children: [
+//         Container(
+//           height: 39,
+//           width: 39,
+//           decoration: BoxDecoration(
+//             color: color.withOpacity(0.23),
+//             borderRadius: BorderRadius.circular(12),
+//           ),
+//           child: Icon(icon, size: 19, color: const Color(0xFF252923)),
+//         ),
+//         const SizedBox(width: 11),
+//         Expanded(
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Text(
+//                 name,
+//                 style: const TextStyle(
+//                   fontSize: 13,
+//                   fontWeight: FontWeight.w700,
+//                   color: Color(0xFF252923),
+//                 ),
+//               ),
+//               const SizedBox(height: 3),
+//               Text(
+//                 percentage,
+//                 style: const TextStyle(
+//                   fontSize: 10,
+//                   color: Color(0xFF858982),
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
+//         Text(
+//           amount,
+//           style: const TextStyle(
+//             fontSize: 13,
+//             fontWeight: FontWeight.w800,
+//             color: Color(0xFF20231E),
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+// }

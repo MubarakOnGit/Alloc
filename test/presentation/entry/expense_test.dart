@@ -77,7 +77,8 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle();
 
-    final submitBtn = find.widgetWithText(ElevatedButton, 'Add Expense');
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm expense');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
     expect(submitBtn, findsOneWidget);
 
     final btn = tester.widget<ElevatedButton>(submitBtn);
@@ -88,13 +89,14 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle(); // wait for external accounts to load
 
-    final amountField = find.byType(TextField);
+    final amountField = find.byType(TextField).first;
     await tester.enterText(amountField, '100.00');
     await tester.pumpAndSettle();
 
     // category and destination are auto-selected since there is only 1 of each
 
-    final submitBtn = find.widgetWithText(ElevatedButton, 'Add Expense');
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm expense');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
     final btn = tester.widget<ElevatedButton>(submitBtn);
     expect(btn.onPressed != null, true);
   });
@@ -103,11 +105,12 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle();
 
-    final amountField = find.byType(TextField);
+    final amountField = find.byType(TextField).first;
     await tester.enterText(amountField, '0');
     await tester.pumpAndSettle();
 
-    final submitBtn1 = find.widgetWithText(ElevatedButton, 'Add Expense');
+    final submitBtn1 = find.widgetWithText(ElevatedButton, 'Confirm expense');
+    await tester.scrollUntilVisible(submitBtn1, 200, scrollable: find.byType(Scrollable).first);
     final btn1 = tester.widget<ElevatedButton>(submitBtn1);
     expect(btn1.onPressed, null);
   });
@@ -143,12 +146,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // Enter an amount (150.00) larger than available (100.00)
-    final amountField = find.byType(TextField);
+    final amountField = find.byType(TextField).first;
     await tester.enterText(amountField, '150.00');
     await tester.pumpAndSettle();
 
     // Tap submit
-    final submitBtn = find.widgetWithText(ElevatedButton, 'Add Expense');
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm expense');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(submitBtn);
     await tester.pumpAndSettle();
 
@@ -174,10 +178,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Request 150 (shortfall should be 50)
-    await tester.enterText(find.byType(TextField), '150.00');
+    await tester.enterText(find.byType(TextField).first, '150.00');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Add Expense'));
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm expense');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(submitBtn);
     await tester.pumpAndSettle();
 
     // Shortfall row is present — dialog appeared (shortfall = 15000 - 10000 = 5000 minor units = 50.00)
@@ -197,24 +203,26 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), '150.00');
+    await tester.enterText(find.byType(TextField).first, '150.00');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Add Expense'));
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm expense');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(submitBtn);
     await tester.pumpAndSettle();
 
     // Dialog is showing
     expect(find.text('Insufficient Balance'), findsOneWidget);
 
-    // Tap Cancel
-    await tester.tap(find.text('Cancel'));
+    // Tap Cancel in Dialog
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Cancel')));
     await tester.pumpAndSettle();
 
     // Dialog is gone
     expect(find.text('Insufficient Balance'), findsNothing);
 
     // Expense screen is still visible with the amount field present
-    expect(find.widgetWithText(ElevatedButton, 'Add Expense'), findsOneWidget);
+    expect(find.byType(TextField).first, findsOneWidget);
   });
 
   testWidgets('Transfer Money button is present in overdraft dialog', (tester) async {
@@ -229,10 +237,12 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), '200.00');
+    await tester.enterText(find.byType(TextField).first, '200.00');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Add Expense'));
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm expense');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(submitBtn);
     await tester.pumpAndSettle();
 
     // 'Transfer Money' action button is present

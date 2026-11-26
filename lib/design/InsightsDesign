@@ -1,0 +1,770 @@
+
+// import 'package:flutter/material.dart';
+
+// const Color ink = Color(0xFF151713);
+// const Color canvas = Color(0xFFF6F7F3);
+// const Color lime = Color(0xFFB9F36B);
+// const Color muted = Color(0xFF858A80);
+
+// class InsightsScreen extends StatefulWidget {
+//   const InsightsScreen({super.key});
+
+//   @override
+//   State<InsightsScreen> createState() => _InsightsScreenState();
+// }
+
+// class _InsightsScreenState extends State<InsightsScreen> {
+//   String selectedPeriod = 'This month';
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Scaffold(
+//       backgroundColor: canvas,
+//       body: SafeArea(
+//         child: Column(
+//           children: [
+//             Expanded(
+//               child: SingleChildScrollView(
+//                 padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
+//                 child: Column(
+//                   crossAxisAlignment: CrossAxisAlignment.start,
+//                   children: [
+//                     _header(),
+//                     const SizedBox(height: 29),
+//                     _intro(),
+//                     const SizedBox(height: 21),
+//                     _periodSelector(),
+//                     const SizedBox(height: 19),
+//                     _overviewCard(),
+//                     const SizedBox(height: 26),
+//                     _sectionTitle('Spending breakdown', 'By bucket'),
+//                     const SizedBox(height: 15),
+//                     _spendingCard(),
+//                     const SizedBox(height: 25),
+//                     _sectionTitle('Monthly trend', 'Last 6 months'),
+//                     const SizedBox(height: 15),
+//                     _trendCard(),
+//                     const SizedBox(height: 25),
+//                     _sectionTitle('Spending highlights', 'This month'),
+//                     const SizedBox(height: 14),
+//                     _highlightCard(),
+//                   ],
+//                 ),
+//               ),
+//             ),
+//             _bottomNav(),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _header() {
+//     return Row(
+//       children: [
+//         Container(
+//           width: 38,
+//           height: 38,
+//           decoration: BoxDecoration(
+//             color: ink,
+//             borderRadius: BorderRadius.circular(12),
+//           ),
+//           child: const Icon(Icons.grid_view_rounded, color: lime, size: 21),
+//         ),
+//         const SizedBox(width: 10),
+//         const Text(
+//           'alloc',
+//           style: TextStyle(
+//             color: ink,
+//             fontSize: 23,
+//             fontWeight: FontWeight.w800,
+//             letterSpacing: -1.2,
+//           ),
+//         ),
+//         const Spacer(),
+//         _iconButton(Icons.ios_share_rounded),
+//       ],
+//     );
+//   }
+
+//   Widget _intro() {
+//     return Column(
+//       crossAxisAlignment: CrossAxisAlignment.start,
+//       children: [
+//         const Text(
+//           'Your insights',
+//           style: TextStyle(
+//             color: ink,
+//             fontSize: 31,
+//             fontWeight: FontWeight.w800,
+//             letterSpacing: -1.2,
+//           ),
+//         ),
+//         const SizedBox(height: 7),
+//         const Text(
+//           'Understand your money. Make better decisions.',
+//           style: TextStyle(color: muted, fontSize: 13),
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _periodSelector() {
+//     final periods = ['This week', 'This month', '3 months', 'This year'];
+
+//     return SingleChildScrollView(
+//       scrollDirection: Axis.horizontal,
+//       child: Row(
+//         children: periods.map((period) {
+//           final selected = selectedPeriod == period;
+//           return Padding(
+//             padding: const EdgeInsets.only(right: 8),
+//             child: GestureDetector(
+//               onTap: () => setState(() => selectedPeriod = period),
+//               child: AnimatedContainer(
+//                 duration: const Duration(milliseconds: 180),
+//                 padding: const EdgeInsets.symmetric(
+//                     horizontal: 15, vertical: 10),
+//                 decoration: BoxDecoration(
+//                   color: selected ? ink : Colors.white,
+//                   borderRadius: BorderRadius.circular(22),
+//                   border: Border.all(
+//                     color: selected ? ink : const Color(0xFFE7E9E2),
+//                   ),
+//                 ),
+//                 child: Text(
+//                   period,
+//                   style: TextStyle(
+//                     color: selected ? Colors.white : muted,
+//                     fontSize: 11,
+//                     fontWeight: FontWeight.w700,
+//                   ),
+//                 ),
+//               ),
+//             ),
+//           );
+//         }).toList(),
+//       ),
+//     );
+//   }
+
+//   Widget _overviewCard() {
+//     return Container(
+//       padding: const EdgeInsets.all(20),
+//       decoration: BoxDecoration(
+//         color: ink,
+//         borderRadius: BorderRadius.circular(25),
+//       ),
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           const Text(
+//             'CASH FLOW OVERVIEW',
+//             style: TextStyle(
+//               color: Colors.white60,
+//               fontSize: 10,
+//               fontWeight: FontWeight.w700,
+//               letterSpacing: 1.2,
+//             ),
+//           ),
+//           const SizedBox(height: 19),
+//           const Row(
+//             children: [
+//               Expanded(
+//                 child: _FlowValue(
+//                   label: 'Income',
+//                   amount: '₹50,000',
+//                   color: lime,
+//                   icon: Icons.arrow_downward_rounded,
+//                 ),
+//               ),
+//               SizedBox(width: 12),
+//               Expanded(
+//                 child: _FlowValue(
+//                   label: 'Expenses',
+//                   amount: '₹8,500',
+//                   color: Color(0xFFFFB4A8),
+//                   icon: Icons.arrow_upward_rounded,
+//                 ),
+//               ),
+//             ],
+//           ),
+//           const SizedBox(height: 22),
+//           Container(height: 1, color: Colors.white12),
+//           const SizedBox(height: 17),
+//           Row(
+//             children: [
+//               const Expanded(
+//                 child: Column(
+//                   crossAxisAlignment: CrossAxisAlignment.start,
+//                   children: [
+//                     Text(
+//                       'Net cash flow',
+//                       style: TextStyle(color: Colors.white60, fontSize: 11),
+//                     ),
+//                     SizedBox(height: 5),
+//                     Text(
+//                       '+₹41,500',
+//                       style: TextStyle(
+//                         color: Colors.white,
+//                         fontSize: 23,
+//                         fontWeight: FontWeight.w800,
+//                         letterSpacing: -0.7,
+//                       ),
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//               Container(
+//                 padding: const EdgeInsets.symmetric(
+//                     horizontal: 11, vertical: 8),
+//                 decoration: BoxDecoration(
+//                   color: lime.withOpacity(0.13),
+//                   borderRadius: BorderRadius.circular(20),
+//                 ),
+//                 child: const Row(
+//                   children: [
+//                     Icon(Icons.trending_up_rounded,
+//                         color: lime, size: 15),
+//                     SizedBox(width: 5),
+//                     Text(
+//                       'Positive',
+//                       style: TextStyle(
+//                         color: lime,
+//                         fontSize: 10,
+//                         fontWeight: FontWeight.w700,
+//                       ),
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _sectionTitle(String title, String trailing) {
+//     return Row(
+//       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//       children: [
+//         Text(
+//           title,
+//           style: const TextStyle(
+//             color: ink,
+//             fontSize: 19,
+//             fontWeight: FontWeight.w800,
+//             letterSpacing: -0.5,
+//           ),
+//         ),
+//         Text(
+//           trailing,
+//           style: const TextStyle(
+//             color: muted,
+//             fontSize: 11,
+//             fontWeight: FontWeight.w600,
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _spendingCard() {
+//     return Container(
+//       padding: const EdgeInsets.all(18),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(22),
+//         border: Border.all(color: const Color(0xFFECEEE8)),
+//       ),
+//       child: Column(
+//         children: [
+//           Row(
+//             children: [
+//               const Expanded(
+//                 child: Column(
+//                   crossAxisAlignment: CrossAxisAlignment.start,
+//                   children: [
+//                     Text(
+//                       '₹8,500',
+//                       style: TextStyle(
+//                         color: ink,
+//                         fontSize: 25,
+//                         fontWeight: FontWeight.w800,
+//                         letterSpacing: -0.8,
+//                       ),
+//                     ),
+//                     SizedBox(height: 4),
+//                     Text(
+//                       'Total expenses',
+//                       style: TextStyle(color: muted, fontSize: 11),
+//                     ),
+//                   ],
+//                 ),
+//               ),
+//               SizedBox(
+//                 width: 90,
+//                 height: 90,
+//                 child: CustomPaint(
+//                   painter: _DonutPainter(),
+//                   child: const Center(
+//                     child: Text(
+//                       '5',
+//                       style: TextStyle(
+//                         color: ink,
+//                         fontSize: 21,
+//                         fontWeight: FontWeight.w800,
+//                       ),
+//                     ),
+//                   ),
+//                 ),
+//               ),
+//             ],
+//           ),
+//           const SizedBox(height: 18),
+//           const Divider(color: Color(0xFFECEEE8), height: 1),
+//           const SizedBox(height: 17),
+//           _spendingRow(
+//             color: const Color(0xFF7B91D5),
+//             title: 'Necessary',
+//             amount: '₹5,000',
+//             percent: '59%',
+//           ),
+//           _spendingRow(
+//             color: const Color(0xFFE5A65C),
+//             title: 'Lifestyle',
+//             amount: '₹1,500',
+//             percent: '18%',
+//           ),
+//           _spendingRow(
+//             color: const Color(0xFF70A88A),
+//             title: 'Giving',
+//             amount: '₹500',
+//             percent: '6%',
+//           ),
+//           _spendingRow(
+//             color: const Color(0xFF9B80C9),
+//             title: 'Other buckets',
+//             amount: '₹1,500',
+//             percent: '17%',
+//             last: true,
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _spendingRow({
+//     required Color color,
+//     required String title,
+//     required String amount,
+//     required String percent,
+//     bool last = false,
+//   }) {
+//     return Padding(
+//       padding: EdgeInsets.only(bottom: last ? 0 : 15),
+//       child: Row(
+//         children: [
+//           Container(
+//             width: 9,
+//             height: 9,
+//             decoration: BoxDecoration(
+//               color: color,
+//               shape: BoxShape.circle,
+//             ),
+//           ),
+//           const SizedBox(width: 9),
+//           Expanded(
+//             child: Text(
+//               title,
+//               style: const TextStyle(
+//                 color: ink,
+//                 fontSize: 12,
+//                 fontWeight: FontWeight.w600,
+//               ),
+//             ),
+//           ),
+//           Text(
+//             amount,
+//             style: const TextStyle(
+//               color: ink,
+//               fontSize: 12,
+//               fontWeight: FontWeight.w700,
+//             ),
+//           ),
+//           const SizedBox(width: 13),
+//           SizedBox(
+//             width: 35,
+//             child: Text(
+//               percent,
+//               textAlign: TextAlign.end,
+//               style: const TextStyle(color: muted, fontSize: 10),
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _trendCard() {
+//     final bars = [
+//       _BarData('Jun', 0.40, 0.20),
+//       _BarData('Jul', 0.55, 0.27),
+//       _BarData('Aug', 0.48, 0.23),
+//       _BarData('Sep', 0.72, 0.32),
+//       _BarData('Oct', 0.60, 0.25),
+//       _BarData('Nov', 0.85, 0.30),
+//     ];
+
+//     return Container(
+//       padding: const EdgeInsets.fromLTRB(17, 18, 17, 16),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(22),
+//         border: Border.all(color: const Color(0xFFECEEE8)),
+//       ),
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           const Row(
+//             children: [
+//               _LegendDot(color: ink, label: 'Income'),
+//               SizedBox(width: 17),
+//               _LegendDot(color: lime, label: 'Expenses'),
+//             ],
+//           ),
+//           const SizedBox(height: 22),
+//           SizedBox(
+//             height: 145,
+//             child: Row(
+//               crossAxisAlignment: CrossAxisAlignment.end,
+//               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//               children: bars.map((bar) {
+//                 return Column(
+//                   mainAxisAlignment: MainAxisAlignment.end,
+//                   children: [
+//                     SizedBox(
+//                       height: 112,
+//                       child: Row(
+//                         crossAxisAlignment: CrossAxisAlignment.end,
+//                         children: [
+//                           _chartBar(bar.income, ink),
+//                           const SizedBox(width: 4),
+//                           _chartBar(bar.expenses, lime),
+//                         ],
+//                       ),
+//                     ),
+//                     const SizedBox(height: 10),
+//                     Text(
+//                       bar.month,
+//                       style: const TextStyle(color: muted, fontSize: 10),
+//                     ),
+//                   ],
+//                 );
+//               }).toList(),
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _chartBar(double value, Color color) {
+//     return Container(
+//       width: 11,
+//       height: 112 * value,
+//       decoration: BoxDecoration(
+//         color: color,
+//         borderRadius: const BorderRadius.vertical(
+//           top: Radius.circular(5),
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget _highlightCard() {
+//     return Container(
+//       padding: const EdgeInsets.all(17),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(21),
+//         border: Border.all(color: const Color(0xFFECEEE8)),
+//       ),
+//       child: Column(
+//         children: [
+//           _highlightRow(
+//             Icons.shopping_bag_outlined,
+//             'Largest expense category',
+//             'Necessary',
+//             '₹5,000',
+//           ),
+//           const SizedBox(height: 16),
+//           _highlightRow(
+//             Icons.receipt_long_outlined,
+//             'Average transaction',
+//             'Across 12 expenses',
+//             '₹708',
+//           ),
+//           const SizedBox(height: 16),
+//           _highlightRow(
+//             Icons.savings_outlined,
+//             'Income not spent',
+//             'Remaining in buckets',
+//             '₹41,500',
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget _highlightRow(
+//     IconData icon,
+//     String title,
+//     String subtitle,
+//     String value,
+//   ) {
+//     return Row(
+//       children: [
+//         Container(
+//           width: 38,
+//           height: 38,
+//           decoration: BoxDecoration(
+//             color: const Color(0xFFF0F2EC),
+//             borderRadius: BorderRadius.circular(12),
+//           ),
+//           child: Icon(icon, color: ink, size: 19),
+//         ),
+//         const SizedBox(width: 11),
+//         Expanded(
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Text(
+//                 title,
+//                 style: const TextStyle(
+//                   color: ink,
+//                   fontSize: 11,
+//                   fontWeight: FontWeight.w700,
+//                 ),
+//               ),
+//               const SizedBox(height: 3),
+//               Text(
+//                 subtitle,
+//                 style: const TextStyle(color: muted, fontSize: 10),
+//               ),
+//             ],
+//           ),
+//         ),
+//         Text(
+//           value,
+//           style: const TextStyle(
+//             color: ink,
+//             fontSize: 13,
+//             fontWeight: FontWeight.w800,
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+
+//   Widget _iconButton(IconData icon) {
+//     return Container(
+//       width: 40,
+//       height: 40,
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(13),
+//         border: Border.all(color: const Color(0xFFECEEE8)),
+//       ),
+//       child: Icon(icon, color: ink, size: 19),
+//     );
+//   }
+
+//   Widget _bottomNav() {
+//     return Container(
+//       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+//       decoration: const BoxDecoration(
+//         color: Colors.white,
+//         border: Border(top: BorderSide(color: Color(0xFFECEEE8))),
+//       ),
+//       child: const Row(
+//         mainAxisAlignment: MainAxisAlignment.spaceAround,
+//         children: [
+//           _NavItem(icon: Icons.home_outlined, label: 'Home'),
+//           _NavItem(icon: Icons.receipt_long_outlined, label: 'Activity'),
+//           _NavItem(
+//             icon: Icons.account_balance_wallet_outlined,
+//             label: 'Buckets',
+//           ),
+//           _NavItem(icon: Icons.flag_outlined, label: 'Goals'),
+//           _NavItem(
+//             icon: Icons.insights_rounded,
+//             label: 'Insights',
+//             active: true,
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+// }
+
+// class _FlowValue extends StatelessWidget {
+//   final String label;
+//   final String amount;
+//   final Color color;
+//   final IconData icon;
+
+//   const _FlowValue({
+//     required this.label,
+//     required this.amount,
+//     required this.color,
+//     required this.icon,
+//   });
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Column(
+//       crossAxisAlignment: CrossAxisAlignment.start,
+//       children: [
+//         Row(
+//           children: [
+//             Icon(icon, color: color, size: 15),
+//             const SizedBox(width: 6),
+//             Text(
+//               label,
+//               style: const TextStyle(color: Colors.white60, fontSize: 11),
+//             ),
+//           ],
+//         ),
+//         const SizedBox(height: 8),
+//         Text(
+//           amount,
+//           style: TextStyle(
+//             color: color,
+//             fontSize: 20,
+//             fontWeight: FontWeight.w800,
+//             letterSpacing: -0.5,
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+// }
+
+// class _LegendDot extends StatelessWidget {
+//   final Color color;
+//   final String label;
+
+//   const _LegendDot({required this.color, required this.label});
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Row(
+//       children: [
+//         Container(
+//           width: 8,
+//           height: 8,
+//           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+//         ),
+//         const SizedBox(width: 6),
+//         Text(
+//           label,
+//           style: const TextStyle(
+//             color: muted,
+//             fontSize: 10,
+//             fontWeight: FontWeight.w600,
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+// }
+
+// class _BarData {
+//   final String month;
+//   final double income;
+//   final double expenses;
+
+//   const _BarData(this.month, this.income, this.expenses);
+// }
+
+// class _DonutPainter extends CustomPainter {
+//   @override
+//   void paint(Canvas canvas, Size size) {
+//     final center = Offset(size.width / 2, size.height / 2);
+//     final rect = Rect.fromCircle(center: center, radius: 37);
+
+//     final background = Paint()
+//       ..color = const Color(0xFFEFF1EB)
+//       ..style = PaintingStyle.stroke
+//       ..strokeWidth = 10;
+
+//     final segments = [
+//       const Color(0xFF7B91D5),
+//       const Color(0xFFE5A65C),
+//       const Color(0xFF70A88A),
+//       const Color(0xFF9B80C9),
+//     ];
+
+//     canvas.drawCircle(center, 37, background);
+
+//     double start = -1.5708;
+//     const total = 6.28318;
+
+//     const values = [0.59, 0.18, 0.06, 0.17];
+
+//     for (int i = 0; i < values.length; i++) {
+//       final sweep = total * values[i];
+//       final paint = Paint()
+//         ..color = segments[i]
+//         ..style = PaintingStyle.stroke
+//         ..strokeWidth = 10
+//         ..strokeCap = StrokeCap.round;
+
+//       canvas.drawArc(rect, start, sweep - 0.035, false, paint);
+//       start += sweep;
+//     }
+//   }
+
+//   @override
+//   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+// }
+
+// class _NavItem extends StatelessWidget {
+//   final IconData icon;
+//   final String label;
+//   final bool active;
+
+//   const _NavItem({
+//     required this.icon,
+//     required this.label,
+//     this.active = false,
+//   });
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return Column(
+//       mainAxisSize: MainAxisSize.min,
+//       children: [
+//         Icon(icon, size: 21, color: active ? ink : muted),
+//         const SizedBox(height: 5),
+//         Text(
+//           label,
+//           style: TextStyle(
+//             fontSize: 9,
+//             fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+//             color: active ? ink : muted,
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+// }
+
+// void main() {
+//   runApp(const MaterialApp(
+//     debugShowCheckedModeBanner: false,
+//     home: InsightsScreen(),
+//   ));
+// }

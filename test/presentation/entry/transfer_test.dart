@@ -68,7 +68,8 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle();
 
-    final submitBtn = find.widgetWithText(ElevatedButton, 'Transfer');
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm transfer');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
     expect(submitBtn, findsOneWidget);
     
     final btn = tester.widget<ElevatedButton>(submitBtn);
@@ -79,11 +80,12 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle(); 
 
-    final amountField = find.byType(TextField);
+    final amountField = find.byType(TextField).first;
     await tester.enterText(amountField, '100.00');
     await tester.pumpAndSettle();
 
-    final submitBtn = find.widgetWithText(ElevatedButton, 'Transfer');
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm transfer');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
     final btn = tester.widget<ElevatedButton>(submitBtn);
     
     // Automatically selects index 0 for From and index 1 for To
@@ -94,18 +96,21 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle();
 
-    final amountField = find.byType(TextField);
+    final amountField = find.byType(TextField).first;
     await tester.enterText(amountField, '100.00');
     await tester.pumpAndSettle();
 
     // Change destination to be same as source
     final dropdowns = find.byType(DropdownButton<String>);
+    await tester.ensureVisible(dropdowns.last);
+    await tester.pumpAndSettle();
     await tester.tap(dropdowns.last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Necessities').last);
     await tester.pumpAndSettle();
 
-    final submitBtn = find.widgetWithText(ElevatedButton, 'Transfer');
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm transfer');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
     final btn = tester.widget<ElevatedButton>(submitBtn);
     
     expect(btn.onPressed, null);

@@ -44,7 +44,8 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle();
 
-    final submitBtn = find.widgetWithText(ElevatedButton, 'Add Income');
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm income');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
     expect(submitBtn, findsOneWidget);
     
     final btn = tester.widget<ElevatedButton>(submitBtn);
@@ -55,11 +56,12 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle(); // wait for external accounts to load
 
-    final amountField = find.byType(TextField);
+    final amountField = find.byType(TextField).first;
     await tester.enterText(amountField, '1000.50');
     await tester.pumpAndSettle();
 
-    final submitBtn = find.widgetWithText(ElevatedButton, 'Add Income');
+    final submitBtn = find.widgetWithText(ElevatedButton, 'Confirm income');
+    await tester.scrollUntilVisible(submitBtn, 200, scrollable: find.byType(Scrollable).first);
     final btn = tester.widget<ElevatedButton>(submitBtn);
     expect(btn.onPressed != null, true);
   });
@@ -68,11 +70,12 @@ void main() {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle();
 
-    final amountField = find.byType(TextField);
+    final amountField = find.byType(TextField).first;
     await tester.enterText(amountField, '0');
     await tester.pumpAndSettle();
 
-    final submitBtn1 = find.widgetWithText(ElevatedButton, 'Add Income');
+    final submitBtn1 = find.widgetWithText(ElevatedButton, 'Confirm income');
+    await tester.scrollUntilVisible(submitBtn1, 200, scrollable: find.byType(Scrollable).first);
     final btn1 = tester.widget<ElevatedButton>(submitBtn1);
     expect(btn1.onPressed, null);
   });
