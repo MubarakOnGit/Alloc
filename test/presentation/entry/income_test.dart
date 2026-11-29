@@ -79,4 +79,31 @@ void main() {
     final btn1 = tester.widget<ElevatedButton>(submitBtn1);
     expect(btn1.onPressed, null);
   });
+
+  testWidgets('Date and Note fields are removed for cleaner UX', (tester) async {
+    await tester.pumpWidget(createWidgetUnderTest());
+    await tester.pumpAndSettle();
+
+    expect(find.text('DATE RECEIVED'), findsNothing);
+    expect(find.text('NOTE (OPTIONAL)'), findsNothing);
+  });
+
+  testWidgets('Source selector opens and shows presets with add button', (tester) async {
+    await tester.pumpWidget(createWidgetUnderTest());
+    await tester.pumpAndSettle();
+
+    // Tap the income source card to open selector sheet
+    final sourceCard = find.text('INCOME SOURCE / METHOD');
+    expect(sourceCard, findsOneWidget);
+    await tester.tap(sourceCard);
+    await tester.pumpAndSettle();
+
+    // Selector sheet is displayed
+    expect(find.text('Income Method / Source'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Add'), findsOneWidget);
+
+    // Presets exist
+    expect(find.text('Salary'), findsOneWidget);
+    expect(find.text('Freelance'), findsOneWidget);
+  });
 }

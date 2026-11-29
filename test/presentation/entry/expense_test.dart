@@ -248,6 +248,33 @@ void main() {
     // 'Transfer Money' action button is present
     expect(find.text('Transfer Money'), findsOneWidget);
   });
+
+  testWidgets('Expense Date and Note fields are removed for cleaner UX', (tester) async {
+    await tester.pumpWidget(createWidgetUnderTest());
+    await tester.pumpAndSettle();
+
+    expect(find.text('EXPENSE DATE'), findsNothing);
+    expect(find.text('NOTE (OPTIONAL)'), findsNothing);
+  });
+
+  testWidgets('Expense reason selector opens and shows presets with add button', (tester) async {
+    await tester.pumpWidget(createWidgetUnderTest());
+    await tester.pumpAndSettle();
+
+    final reasonCard = find.text('EXPENSE REASON / PAYEE');
+    expect(reasonCard, findsOneWidget);
+    await tester.scrollUntilVisible(reasonCard, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(reasonCard);
+    await tester.pumpAndSettle();
+
+    // Selector sheet displays
+    expect(find.text('Expense Reason / Type'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Add'), findsOneWidget);
+
+    // Presets exist
+    expect(find.text('Groceries'), findsOneWidget);
+    expect(find.text('Dining & Food'), findsOneWidget);
+  });
 }
 
 

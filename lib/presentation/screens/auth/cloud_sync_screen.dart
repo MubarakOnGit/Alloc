@@ -450,7 +450,7 @@ class _CloudSyncScreenState extends ConsumerState<CloudSyncScreen> {
           ),
           const SizedBox(height: 16),
           const Text(
-            'Sync With Supabase Cloud',
+            'Connect Your Account',
             style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w800,
@@ -461,7 +461,7 @@ class _CloudSyncScreenState extends ConsumerState<CloudSyncScreen> {
           ),
           const SizedBox(height: 7),
           const Text(
-            'Keep your budget and transactions automatically backed up and synchronized across all your devices in real-time.',
+            'Sign in to your Alloc account to securely back up your financial records and access them seamlessly across your devices.',
             style: TextStyle(fontSize: 12, color: muted, height: 1.4),
             textAlign: TextAlign.center,
           ),
@@ -668,7 +668,7 @@ class _CloudSyncScreenState extends ConsumerState<CloudSyncScreen> {
               const SizedBox(height: 20),
             ],
             AppButton(
-              label: _isSignUp ? 'Create Cloud Account' : 'Sign In & Sync',
+              label: _isSignUp ? 'Create Cloud Account' : 'Log In to Account',
               isLoading: isLoading,
               onPressed: _submitAuth,
             ),
@@ -752,7 +752,7 @@ class _CloudSyncScreenState extends ConsumerState<CloudSyncScreen> {
           const SizedBox(height: 8),
           Text(
             _waitingForResetOtp
-                ? 'Enter the 6-digit code sent to ${_emailController.text.trim()} and choose your new password.'
+                ? 'Enter the verification code sent to ${_emailController.text.trim()} and choose your new password.'
                 : 'Enter your email address and we will send you a password reset code.',
             style: const TextStyle(fontSize: 12, color: muted, height: 1.4),
             textAlign: TextAlign.center,
@@ -818,17 +818,17 @@ class _CloudSyncScreenState extends ConsumerState<CloudSyncScreen> {
                     controller: _otpController,
                     keyboardType: TextInputType.number,
                     textAlign: TextAlign.center,
-                    maxLength: 6,
+                    maxLength: 8,
                     style: const TextStyle(
                       color: ink,
                       fontSize: 22,
-                      letterSpacing: 6,
+                      letterSpacing: 4,
                       fontWeight: FontWeight.bold,
                     ),
                     decoration: InputDecoration(
-                      hintText: '123456',
+                      hintText: 'Code',
                       counterText: '',
-                      hintStyle: const TextStyle(color: muted, letterSpacing: 6),
+                      hintStyle: const TextStyle(color: muted, letterSpacing: 4),
                       filled: true,
                       fillColor: canvas,
                       border: OutlineInputBorder(
@@ -836,7 +836,7 @@ class _CloudSyncScreenState extends ConsumerState<CloudSyncScreen> {
                         borderSide: const BorderSide(color: border),
                       ),
                     ),
-                    validator: (v) => (v == null || v.trim().length < 6) ? 'Enter 6-digit code' : null,
+                    validator: (v) => (v == null || v.trim().length < 6) ? 'Enter code (at least 6 digits)' : null,
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
@@ -918,7 +918,7 @@ class _CloudSyncScreenState extends ConsumerState<CloudSyncScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'We sent a 6-digit confirmation code to:\n${_emailController.text.trim()}',
+              'We sent a verification code to:\n${_emailController.text.trim()}',
               style: const TextStyle(fontSize: 12, color: muted, height: 1.4),
               textAlign: TextAlign.center,
             ),
@@ -950,17 +950,17 @@ class _CloudSyncScreenState extends ConsumerState<CloudSyncScreen> {
               controller: _otpController,
               keyboardType: TextInputType.number,
               textAlign: TextAlign.center,
-              maxLength: 6,
+              maxLength: 8,
               style: const TextStyle(
                 color: ink,
-                fontSize: 24,
-                letterSpacing: 8,
+                fontSize: 22,
+                letterSpacing: 4,
                 fontWeight: FontWeight.bold,
               ),
               decoration: InputDecoration(
-                hintText: '123456',
+                hintText: 'Code',
                 counterText: '',
-                hintStyle: const TextStyle(color: muted, letterSpacing: 8),
+                hintStyle: const TextStyle(color: muted, letterSpacing: 4),
                 filled: true,
                 fillColor: canvas,
                 border: OutlineInputBorder(
@@ -968,7 +968,7 @@ class _CloudSyncScreenState extends ConsumerState<CloudSyncScreen> {
                   borderSide: const BorderSide(color: border),
                 ),
               ),
-              validator: (v) => (v == null || v.trim().length < 6) ? 'Enter 6-digit code' : null,
+              validator: (v) => (v == null || v.trim().length < 6) ? 'Enter code (at least 6 digits)' : null,
             ),
             const SizedBox(height: 22),
             AppButton(

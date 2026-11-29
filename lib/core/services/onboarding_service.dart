@@ -46,6 +46,44 @@ class OnboardingService {
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 
+  /// Resets the database to a fresh state with default categories and allocation rules seeded.
+  Future<void> resetToDefaults({String primaryCurrency = 'INR'}) async {
+    await db.wipeAllData();
+    await saveCurrency(primaryCurrency);
+    await bootstrapDefaultCategories();
+
+    final categories = await categoryRepo.getAllCategoriesWithAccounts();
+    final spendable = categories.where((c) => c.isSpendable).toList();
+
+    // Default allocation distribution:
+    // Necessary 40%, Savings 40%, Backup 10%, Give 5%, Entertainment 5%, Goals 0%
+    final defaultPercentages = [4000, 4000, 1000, 500, 500, 0];
+    final entries = <OnboardingAllocationEntry>[];
+
+    for (int i = 0; i < spendable.length; i++) {
+      entries.add(OnboardingAllocationEntry(
+        categoryId: spendable[i].category.id,
+        basisPoints: i < defaultPercentages.length ? defaultPercentages[i] : 0,
+        sortOrder: i,
+      ));
+    }
+
+    // Ensure sum equals 10000 basis points
+    final currentTotal = entries.fold(0, (sum, e) => sum + e.basisPoints);
+    if (currentTotal != 10000 && entries.isNotEmpty) {
+      final diff = 10000 - currentTotal;
+      entries[0] = OnboardingAllocationEntry(
+        categoryId: entries[0].categoryId,
+        basisPoints: entries[0].basisPoints + diff,
+        sortOrder: entries[0].sortOrder,
+      );
+    }
+
+    if (entries.isNotEmpty) {
+      await saveAllocationConfig(entries);
+    }
+  }
+
   // ─── Queries ─────────────────────────────────────────────────────────────
 
   Future<bool> isOnboardingComplete() => settingsRepo.isOnboardingComplete();

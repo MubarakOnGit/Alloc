@@ -36,11 +36,11 @@ void main() {
     test('bootstrapDefaultCategories is idempotent', () async {
       await service.bootstrapDefaultCategories();
       final first = await categoryRepo.getAllCategories();
-      expect(first.length, 4);
+      expect(first.length, 6);
 
       await service.bootstrapDefaultCategories();
       final second = await categoryRepo.getAllCategories();
-      expect(second.length, 4);
+      expect(second.length, 6);
       expect(second.map((c) => c.id).toSet(), first.map((c) => c.id).toSet());
     });
 
@@ -103,6 +103,25 @@ void main() {
       
       await service.completeOnboarding();
       expect(await settingsRepo.isOnboardingComplete(), true);
+    });
+
+    test('resetToDefaults wipes data and re-seeds default buckets and allocations', () async {
+      await service.resetToDefaults(primaryCurrency: 'INR');
+
+      final categories = await categoryRepo.getAllCategories();
+      expect(categories.length, 6);
+      expect(categories.map((c) => c.name), containsAll(['Necessary', 'Savings', 'Backup', 'Give', 'Entertainment', 'Goals']));
+
+      final configs = await db.select(db.allocationConfigs).get();
+      expect(configs.length, 1);
+
+      final rules = await db.select(db.allocationRules).get();
+      expect(rules.length, 6);
+      final totalBp = rules.fold(0, (sum, r) => sum + r.percentageBasisPoints);
+      expect(totalBp, 10000);
+
+      final currency = await settingsRepo.getPrimaryCurrency();
+      expect(currency, 'INR');
     });
   });
 }

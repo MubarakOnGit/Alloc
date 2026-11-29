@@ -116,3 +116,15 @@ final monthlyTransactionSummaryProvider = Provider<MonthlyTransactionSummary>((r
     totalTransfer: transfer,
   );
 });
+
+/// Controls whether Activity (0) or Insights (1) is active on Tab 1.
+class ActivitySubTabNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void setSubTab(int tab) => state = tab;
+}
+
+final activitySubTabProvider =
+    NotifierProvider<ActivitySubTabNotifier, int>(ActivitySubTabNotifier.new);
+

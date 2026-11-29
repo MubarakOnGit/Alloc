@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:drift/drift.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../database/database.dart';
 import '../database/tables/accounts.dart';
 import '../domain/goal.dart';
@@ -172,6 +174,15 @@ class GoalService {
         }
         await (db.delete(db.goals)..where((g) => g.id.equals(goalId))).go();
         await (db.delete(db.accounts)..where((a) => a.id.equals(goal.accountId))).go();
+
+        // Propagate deletion to Supabase cloud if connected
+        try {
+          final supabase = Supabase.instance.client;
+          if (supabase.auth.currentUser != null) {
+            unawaited(supabase.from('goals').delete().eq('id', goalId));
+            unawaited(supabase.from('accounts').delete().eq('id', goal.accountId));
+          }
+        } catch (_) {}
         
         // Validate remaining basis points
         final remainingGoals = await db.select(db.goals).get();

@@ -8,6 +8,9 @@ class AppNumpad extends StatelessWidget {
   final VoidCallback onBackspaceTap;
   final VoidCallback? onBackspaceLongPress;
   final VoidCallback onDecimalTap;
+  final Color? textColor;
+  final Color? buttonColor;
+  final Color? buttonBorderColor;
 
   const AppNumpad({
     super.key,
@@ -15,6 +18,9 @@ class AppNumpad extends StatelessWidget {
     required this.onBackspaceTap,
     this.onBackspaceLongPress,
     required this.onDecimalTap,
+    this.textColor,
+    this.buttonColor,
+    this.buttonBorderColor,
   });
 
   @override
@@ -33,13 +39,30 @@ class AppNumpad extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            _NumpadButton(content: '.', onTap: onDecimalTap, dims: dims),
-            _NumpadButton(content: '0', onTap: () => onDigitTap('0'), dims: dims),
+            _NumpadButton(
+              content: '.',
+              onTap: onDecimalTap,
+              dims: dims,
+              textColor: textColor,
+              buttonColor: buttonColor,
+              buttonBorderColor: buttonBorderColor,
+            ),
+            _NumpadButton(
+              content: '0',
+              onTap: () => onDigitTap('0'),
+              dims: dims,
+              textColor: textColor,
+              buttonColor: buttonColor,
+              buttonBorderColor: buttonBorderColor,
+            ),
             _NumpadButton(
               icon: Icons.backspace_outlined,
               onTap: onBackspaceTap,
               onLongPress: onBackspaceLongPress,
               dims: dims,
+              textColor: textColor,
+              buttonColor: buttonColor,
+              buttonBorderColor: buttonBorderColor,
             ),
           ],
         ),
@@ -51,7 +74,14 @@ class AppNumpad extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: digits.map((d) {
-        return _NumpadButton(content: d, onTap: () => onDigitTap(d), dims: dims);
+        return _NumpadButton(
+          content: d,
+          onTap: () => onDigitTap(d),
+          dims: dims,
+          textColor: textColor,
+          buttonColor: buttonColor,
+          buttonBorderColor: buttonBorderColor,
+        );
       }).toList(),
     );
   }
@@ -63,6 +93,9 @@ class _NumpadButton extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final AppDimensions dims;
+  final Color? textColor;
+  final Color? buttonColor;
+  final Color? buttonBorderColor;
 
   const _NumpadButton({
     this.content,
@@ -70,45 +103,54 @@ class _NumpadButton extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     required this.dims,
+    this.textColor,
+    this.buttonColor,
+    this.buttonBorderColor,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+    final effectiveTextColor = textColor ??
+        (isDark ? context.appColors.textPrimary : const Color(0xFF101110));
+    final effectiveButtonColor = buttonColor ??
+        (isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF4F5F1));
+    final effectiveBorderColor = buttonBorderColor ??
+        (isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE5E7E0));
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(24),
-        splashColor: context.appColors.textPrimary.withValues(alpha: 0.1),
-        highlightColor: context.appColors.textPrimary.withValues(alpha: 0.05),
+        splashColor: effectiveTextColor.withValues(alpha: 0.1),
+        highlightColor: effectiveTextColor.withValues(alpha: 0.05),
         child: Container(
           width: 80,
           height: dims.numpadButtonHeight,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.black.withValues(alpha: 0.03),
+            color: effectiveButtonColor,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05),
-              width: 1,
+              color: effectiveBorderColor,
+              width: 1.2,
             ),
           ),
           child: content != null
               ? Text(
                   content!,
                   style: AppTypography.display.copyWith(
-                    fontSize: dims.numpadFontSize,
-                    fontWeight: FontWeight.w500,
-                    color: context.appColors.textPrimary,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: effectiveTextColor,
                   ),
                 )
               : Icon(
                   icon,
-                  size: dims.numpadFontSize * 0.8,
-                  color: context.appColors.textPrimary,
+                  size: 22,
+                  color: effectiveTextColor,
                 ),
         ),
       ),

@@ -4,7 +4,9 @@ import 'service_providers.dart';
 import 'balance_providers.dart';
 import 'dashboard_providers.dart';
 import 'auth_provider.dart';
+import 'statistics_providers.dart';
 import 'sync_provider.dart';
+import 'transaction_providers.dart';
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
@@ -27,6 +29,10 @@ class FinancialController extends Notifier<FinancialMutationState> {
     ref.invalidate(totalIncomeProvider);
     ref.invalidate(totalExpensesProvider);
     ref.invalidate(dashboardStateProvider);
+    ref.invalidate(categorySpendingMapProvider);
+    ref.invalidate(transactionHistoryProvider);
+    ref.invalidate(statisticsProvider);
+    ref.invalidate(monthlyTrendProvider);
 
     if (ref.read(currentUserProvider) != null) {
       Future.microtask(() => ref.read(syncNotifierProvider.notifier).syncNow());

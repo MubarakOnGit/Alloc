@@ -273,7 +273,7 @@ class _GoalDetailScreenState extends ConsumerState<GoalDetailScreen> {
                 ),
                 if (unallocatedBalance > 0 && goals.isNotEmpty)
                   ListTile(
-                    leading: const Icon(Icons.savings_rounded, color: Color(0xFF547A36)),
+                    leading: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF547A36)),
                     title: const Text('Distribute from Reserve', style: TextStyle(fontWeight: FontWeight.w700)),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -653,7 +653,7 @@ class _GoalDetailScreenState extends ConsumerState<GoalDetailScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Icon(
-                Icons.savings_outlined,
+                Icons.account_balance_wallet_outlined,
                 color: Color(0xFF547A36),
                 size: 22,
               ),

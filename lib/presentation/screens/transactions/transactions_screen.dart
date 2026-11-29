@@ -6,10 +6,8 @@ import '../../../core/domain/transaction.dart';
 import '../../../core/services/transaction_service.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/transaction_providers.dart';
-import '../categories/categories_detailed_screen.dart';
-import '../dashboard/dashboard_screen.dart';
-import '../goals/goals_screen.dart';
-import '../settings/settings_screen.dart';
+import '../main_shell.dart';
+import '../statistics/statistics_screen.dart';
 import 'transaction_detail_sheet.dart';
 
 class TransactionsScreen extends ConsumerStatefulWidget {
@@ -87,6 +85,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final activeSubTab = ref.watch(activitySubTabProvider);
     final historyAsync = ref.watch(filteredTransactionHistoryProvider);
     final summary = ref.watch(monthlyTransactionSummaryProvider);
     final currentFilter = ref.watch(transactionFilterProvider);
@@ -103,17 +102,21 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  _buildHeader(context),
-                  const SizedBox(height: 28),
-                  _buildTitle(),
-                  const SizedBox(height: 22),
-                  _buildMonthlySummary(summary, currencySymbol),
-                  const SizedBox(height: 25),
-                  _buildSearchBar(),
-                  const SizedBox(height: 17),
-                  _buildFilters(selectedFilterIndex),
-                  const SizedBox(height: 26),
-                  ..._buildGroupedTransactions(historyAsync, currencySymbol),
+                  _buildHeader(context, activeSubTab),
+                  const SizedBox(height: 18),
+                  _buildSubTabSwitcher(activeSubTab),
+                  const SizedBox(height: 24),
+                  if (activeSubTab == 0) ...[
+                    _buildTitle(),
+                    const SizedBox(height: 22),
+                    _buildMonthlySummary(summary, currencySymbol),
+                    const SizedBox(height: 20),
+                    _buildFilters(selectedFilterIndex),
+                    const SizedBox(height: 26),
+                    ..._buildGroupedTransactions(historyAsync, currencySymbol),
+                  ] else ...[
+                    const InsightsContent(showHeader: false),
+                  ],
                 ]),
               ),
             ),
@@ -126,7 +129,106 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildSubTabSwitcher(int activeSubTab) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                if (activeSubTab != 0) {
+                  ref.read(activitySubTabProvider.notifier).setSubTab(0);
+                }
+              },
+              behavior: HitTestBehavior.opaque,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: activeSubTab == 0 ? ink : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.receipt_long_rounded,
+                      size: 16,
+                      color: activeSubTab == 0 ? Colors.white : muted,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Activity',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: activeSubTab == 0 ? FontWeight.w800 : FontWeight.w600,
+                        color: activeSubTab == 0 ? Colors.white : muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                if (activeSubTab != 1) {
+                  ref.read(activitySubTabProvider.notifier).setSubTab(1);
+                }
+              },
+              behavior: HitTestBehavior.opaque,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: activeSubTab == 1 ? ink : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.insights_rounded,
+                      size: 16,
+                      color: activeSubTab == 1 ? Colors.white : muted,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Insights',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: activeSubTab == 1 ? FontWeight.w800 : FontWeight.w600,
+                        color: activeSubTab == 1 ? Colors.white : muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, int activeSubTab) {
     return Row(
       children: [
         const Text(
@@ -147,34 +249,20 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           ),
         ),
         const Spacer(),
-        _buildIconButton(
-          Icons.download_outlined,
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Activity export is being prepared...'),
-                duration: Duration(seconds: 2),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          },
-        ),
-        const SizedBox(width: 10),
-        _buildIconButton(
-          Icons.search_rounded,
-          onTap: () {
-            setState(() {
-              _isSearching = !_isSearching;
-            });
-            if (_isSearching) {
-              _searchFocusNode.requestFocus();
-            } else {
-              _searchFocusNode.unfocus();
-              _searchController.clear();
-              ref.read(transactionSearchQueryProvider.notifier).setQuery('');
-            }
-          },
-        ),
+        if (activeSubTab == 0) ...[
+          _buildIconButton(
+            Icons.download_outlined,
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Activity export is being prepared...'),
+                  duration: Duration(seconds: 2),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+          ),
+        ],
       ],
     );
   }
@@ -711,7 +799,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       return (Icons.volunteer_activism_outlined, const Color(0xFFFFAFC1));
     }
     if (lowerTitle.contains('saving') || lowerDest.contains('invest') || lowerDest.contains('goal')) {
-      return (Icons.savings_outlined, const Color(0xFF9CC8FF));
+      return (Icons.account_balance_wallet_outlined, const Color(0xFF9CC8FF));
     }
 
     return (Icons.shopping_bag_outlined, const Color(0xFFFFAFC1));
@@ -755,35 +843,17 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _buildNavItem(Icons.home_outlined, 'Home', false, () {
-                if (widget.onNavigateTo != null) {
-                  widget.onNavigateTo!(0);
-                } else if (Navigator.canPop(context)) {
-                  Navigator.pop(context);
-                } else {
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                  );
-                }
+                MainShell.switchToTab(context, 0, onNavigateTo: widget.onNavigateTo);
               }),
               _buildNavItem(Icons.receipt_long_rounded, 'Activity', true, () {}),
               _buildNavItem(Icons.pie_chart_outline_rounded, 'Buckets', false, () {
-                Navigator.of(context).push(CategoriesDetailedScreen.route());
+                MainShell.switchToTab(context, 2, onNavigateTo: widget.onNavigateTo);
               }),
               _buildNavItem(Icons.flag_outlined, 'Goals', false, () {
-                if (widget.onNavigateTo != null) {
-                  widget.onNavigateTo!(2);
-                } else {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const GoalsScreen()),
-                  );
-                }
+                MainShell.switchToTab(context, 3, onNavigateTo: widget.onNavigateTo);
               }),
               _buildNavItem(Icons.person_outline_rounded, 'Profile', false, () {
-                if (widget.onNavigateTo != null) {
-                  widget.onNavigateTo!(4);
-                } else {
-                  Navigator.of(context).push(SettingsScreen.route());
-                }
+                MainShell.switchToTab(context, 4, onNavigateTo: widget.onNavigateTo);
               }),
             ],
           ),

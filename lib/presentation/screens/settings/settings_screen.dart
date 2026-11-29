@@ -5,10 +5,10 @@ import 'package:intl/intl.dart';
 import '../../../core/services/export_data_service.dart';
 import '../../../core/services/sync_service.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/account_providers.dart';
 import '../../providers/balance_providers.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/dashboard_providers.dart';
-import '../../providers/database_provider.dart';
 import '../../providers/goal_providers.dart';
 import '../../providers/onboarding_providers.dart';
 import '../../providers/settings_providers.dart';
@@ -72,11 +72,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     setState(() => _isSyncing = true);
     try {
-      await ref.read(syncNotifierProvider.notifier).syncNow();
+      final res = await ref.read(syncNotifierProvider.notifier).syncNow();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Cloud sync completed successfully')),
-        );
+        if (res.success) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Cloud sync completed successfully')),
+          );
+        } else if (res.errorMessage != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(res.errorMessage!)),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -180,9 +186,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     const SizedBox(height: 20),
                     _profileCard(displayName, email, initials, accountType),
                     const SizedBox(height: 25),
-                    _sectionTitle('Your data'),
+                    _sectionTitle('Account & Data'),
                     const SizedBox(height: 13),
-                    _syncCard(isSynced, lastBackupStr),
+                    _syncCard(user != null, isSynced, lastBackupStr),
                     const SizedBox(height: 13),
                     _storageCard(),
                     const SizedBox(height: 25),
@@ -216,40 +222,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         icon: Icons.account_balance_wallet_outlined,
                         title: 'Categories & Allocations',
                         subtitle: 'Manage buckets and budget rules',
-                        onTap: () {
-                          if (widget.isEmbeddedInShell) {
-                            _navigateToTab(2);
-                          } else {
-                            Navigator.of(context).push(CategoriesDetailedScreen.route());
-                          }
-                        },
+                        onTap: () => _navigateToTab(2),
                       ),
                       _SettingData(
                         icon: Icons.pie_chart_outline_rounded,
                         title: 'Allocation percentages',
                         subtitle: 'Configure how income is divided',
                         trailing: '100%',
-                        onTap: () {
-                          if (widget.isEmbeddedInShell) {
-                            _navigateToTab(2);
-                          } else {
-                            Navigator.of(context).push(CategoriesDetailedScreen.route());
-                          }
-                        },
+                        onTap: () => _navigateToTab(2),
                       ),
                       _SettingData(
                         icon: Icons.flag_outlined,
                         title: 'Goal allocation',
                         subtitle: 'Manage goal funding preferences',
-                        onTap: () {
-                          if (widget.isEmbeddedInShell) {
-                            _navigateToTab(3);
-                          } else {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => const GoalsScreen()),
-                            );
-                          }
-                        },
+                        onTap: () => _navigateToTab(3),
                       ),
                     ]),
                     const SizedBox(height: 25),
@@ -282,7 +268,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ]),
                     const SizedBox(height: 25),
-                    _dangerCard(),
+                    _dangerCard(user != null),
                     const SizedBox(height: 20),
                     _accountActionButton(context, user != null),
                     const SizedBox(height: 22),
@@ -325,23 +311,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget _header(bool isLoggedIn) {
     return Row(
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: ink,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(Icons.grid_view_rounded, color: lime, size: 21),
-        ),
-        const SizedBox(width: 10),
         const Text(
           'alloc',
           style: TextStyle(
             color: ink,
-            fontSize: 23,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1.2,
+            fontSize: 29,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -1.7,
+          ),
+        ),
+        const Text(
+          '.',
+          style: TextStyle(
+            color: Color(0xFF79B93B),
+            fontSize: 29,
+            fontWeight: FontWeight.w900,
           ),
         ),
         const Spacer(),
@@ -465,7 +449,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _syncCard(bool isSynced, String lastBackupStr) {
+  Widget _syncCard(bool isLoggedIn, bool isSynced, String lastBackupStr) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -484,29 +468,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   color: lime.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(
-                  Icons.cloud_done_outlined,
+                child: Icon(
+                  isLoggedIn ? Icons.cloud_done_outlined : Icons.cloud_outlined,
                   color: lime,
                   size: 21,
                 ),
               ),
               const SizedBox(width: 11),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Cloud sync',
-                      style: TextStyle(
+                      isLoggedIn ? 'Cloud backup' : 'Cloud account',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'Your data is backed up',
-                      style: TextStyle(color: Colors.white60, fontSize: 10),
+                      isLoggedIn
+                          ? 'Your data is backed up to your account'
+                          : 'Sign in to access your data across devices',
+                      style: const TextStyle(color: Colors.white60, fontSize: 10),
                     ),
                   ],
                 ),
@@ -518,7 +504,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  isSynced ? 'Synced' : 'Local',
+                  isLoggedIn ? (isSynced ? 'Backed up' : 'Syncing') : 'Offline',
                   style: const TextStyle(
                     color: lime,
                     fontSize: 10,
@@ -528,26 +514,28 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          Container(height: 1, color: Colors.white12),
-          const SizedBox(height: 15),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Last backup',
-                style: TextStyle(color: Colors.white60, fontSize: 11),
-              ),
-              Text(
-                lastBackupStr,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+          if (isLoggedIn) ...[
+            const SizedBox(height: 20),
+            Container(height: 1, color: Colors.white12),
+            const SizedBox(height: 15),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Last backup',
+                  style: TextStyle(color: Colors.white60, fontSize: 11),
                 ),
-              ),
-            ],
-          ),
+                Text(
+                  lastBackupStr,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 15),
           SizedBox(
             width: double.infinity,
@@ -560,9 +548,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                     )
-                  : const Icon(Icons.sync_rounded, size: 17),
+                  : Icon(
+                      isLoggedIn ? Icons.sync_rounded : Icons.login_rounded,
+                      size: 17,
+                    ),
               label: Text(
-                _isSyncing ? 'Syncing...' : 'Sync now',
+                _isSyncing
+                    ? 'Syncing...'
+                    : (isLoggedIn ? 'Sync now' : 'Log in to account'),
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
               ),
               style: OutlinedButton.styleFrom(
@@ -803,9 +796,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _dangerCard() {
+  Widget _dangerCard(bool isLoggedIn) {
     return InkWell(
-      onTap: () => _confirmWipeData(context),
+      onTap: () => _confirmWipeData(context, isLoggedIn),
       borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.all(17),
@@ -830,22 +823,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Wipe all local data',
+                  const Text(
+                    'Wipe data',
                     style: TextStyle(
                       color: Color(0xFFAD5148),
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
-                    'Remove local app data and start fresh',
-                    style: TextStyle(
+                    isLoggedIn
+                        ? 'Permanently delete local & cloud data'
+                        : 'Remove local app data and start fresh',
+                    style: const TextStyle(
                       color: Color(0xFF9A7771),
                       fontSize: 10,
                     ),
@@ -1021,7 +1016,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  void _confirmWipeData(BuildContext context) {
+  void _confirmWipeData(BuildContext context, bool isLoggedIn) {
     showDialog(
       context: context,
       builder: (ctx) {
@@ -1053,9 +1048,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const Text(
-                  'Reset All Local Data?',
-                  style: TextStyle(
+                Text(
+                  isLoggedIn ? 'Wipe All Data?' : 'Reset All Local Data?',
+                  style: const TextStyle(
                     color: ink,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -1064,9 +1059,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'This will permanently delete all your transactions, categories, and settings from this device. This action cannot be undone.',
-                  style: TextStyle(
+                Text(
+                  isLoggedIn
+                      ? 'This will permanently delete all your financial records, categories, and settings from both this device and your Supabase cloud account. This action cannot be undone.'
+                      : 'This will permanently delete all your transactions, categories, and settings from this device. This action cannot be undone.',
+                  style: const TextStyle(
                     color: muted,
                     fontSize: 13,
                     height: 1.4,
@@ -1111,8 +1108,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           onPressed: () async {
                             Navigator.pop(ctx);
 
-                            final db = ref.read(databaseProvider);
-                            await db.wipeAllData();
+                            if (isLoggedIn) {
+                              try {
+                                await ref.read(syncServiceProvider).wipeCloudData();
+                              } catch (e) {
+                                debugPrint('Failed to wipe cloud data: $e');
+                              }
+                            }
+
+                            final onboardingService = ref.read(onboardingServiceProvider);
+                            await onboardingService.resetToDefaults();
 
                             ref.invalidate(isOnboardingCompleteProvider);
                             ref.invalidate(dashboardStateProvider);
@@ -1127,6 +1132,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ref.invalidate(totalInternalBalanceProvider);
                             ref.invalidate(totalIncomeProvider);
                             ref.invalidate(totalExpensesProvider);
+                            ref.invalidate(allocationBreakdownProvider);
+                            ref.invalidate(categorySpendingMapProvider);
+                            ref.invalidate(categoryAllocationsProvider(null));
+                            ref.invalidate(categoryIconsMapProvider);
+                            ref.invalidate(incomeSourcesProvider);
+                            ref.invalidate(expenseReasonsProvider);
+                            ref.invalidate(expenseDestinationsProvider);
+                            ref.invalidate(externalAccountsProvider);
 
                             if (context.mounted) {
                               Navigator.of(context).pushAndRemoveUntil(

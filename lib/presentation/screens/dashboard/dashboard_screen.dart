@@ -4,17 +4,21 @@ import 'package:intl/intl.dart';
 
 import '../../../core/domain/transaction.dart';
 import '../../components/app_loading_state.dart';
+import '../../components/category_icon_picker.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/balance_providers.dart';
+import '../../providers/category_providers.dart';
 import '../../providers/dashboard_providers.dart';
 import '../../providers/settings_providers.dart';
+import '../../providers/transaction_providers.dart';
+import '../categories/bucket_detail_screen.dart';
 import '../categories/categories_detailed_screen.dart';
 import '../entry/expense/expense_screen.dart';
 import '../entry/income/income_screen.dart';
 import '../entry/transfer/transfer_screen.dart';
 import '../goals/goals_screen.dart';
+import '../main_shell.dart';
 import '../settings/settings_screen.dart';
-import '../statistics/statistics_screen.dart';
 import '../transactions/transaction_detail_sheet.dart';
 import '../transactions/transactions_screen.dart';
 
@@ -104,28 +108,16 @@ class DashboardScreen extends ConsumerWidget {
             children: [
               _buildNavItem(Icons.home_rounded, 'Home', true, () {}),
               _buildNavItem(Icons.receipt_long_outlined, 'Activity', false, () {
-                if (onNavigateTo != null) {
-                  onNavigateTo!(1);
-                } else {
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TransactionsScreen()));
-                }
+                MainShell.switchToTab(context, 1, onNavigateTo: onNavigateTo);
               }),
               _buildNavItem(Icons.pie_chart_outline_rounded, 'Buckets', false, () {
-                Navigator.of(context).push(CategoriesDetailedScreen.route());
+                MainShell.switchToTab(context, 2, onNavigateTo: onNavigateTo);
               }),
               _buildNavItem(Icons.flag_outlined, 'Goals', false, () {
-                if (onNavigateTo != null) {
-                  onNavigateTo!(2);
-                } else {
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GoalsScreen()));
-                }
+                MainShell.switchToTab(context, 3, onNavigateTo: onNavigateTo);
               }),
               _buildNavItem(Icons.person_outline_rounded, 'Profile', false, () {
-                if (onNavigateTo != null) {
-                  onNavigateTo!(4);
-                } else {
-                  Navigator.of(context).push(SettingsScreen.route());
-                }
+                MainShell.switchToTab(context, 4, onNavigateTo: onNavigateTo);
               }),
             ],
           ),
@@ -168,7 +160,7 @@ class DashboardScreen extends ConsumerWidget {
 // Home Content Widget
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _AllocHomeContent extends ConsumerWidget {
+class _AllocHomeContent extends ConsumerStatefulWidget {
   final DashboardState state;
   final void Function(int)? onNavigateTo;
 
@@ -177,12 +169,19 @@ class _AllocHomeContent extends ConsumerWidget {
     this.onNavigateTo,
   });
 
+  @override
+  ConsumerState<_AllocHomeContent> createState() => _AllocHomeContentState();
+}
+
+class _AllocHomeContentState extends ConsumerState<_AllocHomeContent> {
   static const Color ink = DashboardScreen.ink;
   static const Color lime = DashboardScreen.lime;
   static const Color grey = DashboardScreen.grey;
 
+  final Set<String> _expandedCategoryIds = {};
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final currencyAsync = ref.watch(primaryCurrencyProvider);
     final currency = currencyAsync.value ?? 'INR';
 
@@ -190,6 +189,7 @@ class _AllocHomeContent extends ConsumerWidget {
     final totalExpensesAsync = ref.watch(totalExpensesProvider);
     final totalIncome = totalIncomeAsync.value ?? 0;
     final totalExpenses = totalExpensesAsync.value ?? 0;
+    final totalBase = totalIncome > 0 ? totalIncome : widget.state.totalBalance;
 
     final breakdownAsync = ref.watch(allocationBreakdownProvider);
     final slices = breakdownAsync.value ?? [];
@@ -197,43 +197,65 @@ class _AllocHomeContent extends ConsumerWidget {
     final spendingMapAsync = ref.watch(categorySpendingMapProvider);
     final spendingMap = spendingMapAsync.value ?? {};
 
+    final categoryTreeAsync = ref.watch(categoryTreeProvider);
+    final categoryTree = categoryTreeAsync.value ?? [];
+
     final user = ref.watch(currentUserProvider);
     final userName = user?.email?.split('@').first ?? 'Mubarak';
 
-    return CustomScrollView(
-      physics: const BouncingScrollPhysics(),
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(22, 15, 22, 110),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate([
-              _buildHeader(context, ref, user),
-              const SizedBox(height: 30),
-              _buildGreeting(userName),
-              const SizedBox(height: 21),
-              _buildBalanceCard(currency, totalIncome, totalExpenses),
-              const SizedBox(height: 29),
-              _buildSectionHeader(
-                'Your money flow',
-                'THIS MONTH',
-                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StatisticsScreen())),
-              ),
-              const SizedBox(height: 15),
-              _buildDistributionCard(slices),
-              const SizedBox(height: 29),
-              _buildSectionHeader(
-                'Your allocations',
-                'VIEW ALL',
-                () => Navigator.of(context).push(CategoriesDetailedScreen.route()),
-              ),
-              const SizedBox(height: 14),
-              ..._buildBucketCards(slices, spendingMap, currency),
-              const SizedBox(height: 24),
-              _buildActivitySection(context, ref, currency),
-            ]),
+    return RefreshIndicator(
+      color: ink,
+      backgroundColor: Colors.white,
+      onRefresh: () async {
+        ref.invalidate(dashboardStateProvider);
+        ref.invalidate(allocationBreakdownProvider);
+        ref.invalidate(categorySpendingMapProvider);
+        ref.invalidate(categoryAllocationsProvider(null));
+        ref.invalidate(totalIncomeProvider);
+        ref.invalidate(totalExpensesProvider);
+        ref.invalidate(categoryTreeProvider);
+        ref.invalidate(spendableCategoriesProvider);
+        ref.invalidate(transactionHistoryProvider);
+        await ref.read(dashboardStateProvider.future);
+      },
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(22, 15, 22, 110),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                _buildHeader(context, ref, user),
+                const SizedBox(height: 30),
+                _buildGreeting(userName),
+                const SizedBox(height: 21),
+                _buildBalanceCard(currency, totalIncome, totalExpenses),
+                const SizedBox(height: 29),
+                _buildSectionHeader(
+                  'Your money flow',
+                  'THIS MONTH',
+                  () {
+                    ref.read(activitySubTabProvider.notifier).setSubTab(1);
+                    MainShell.switchToTab(context, 1, onNavigateTo: widget.onNavigateTo);
+                  },
+                ),
+                const SizedBox(height: 15),
+                _buildDistributionCard(slices),
+                const SizedBox(height: 29),
+                _buildSectionHeader(
+                  'Your allocations',
+                  'VIEW ALL',
+                  () => MainShell.switchToTab(context, 2, onNavigateTo: widget.onNavigateTo),
+                ),
+                const SizedBox(height: 14),
+                ..._buildBucketCards(slices, spendingMap, currency, categoryTree, totalBase),
+                const SizedBox(height: 24),
+                _buildActivitySection(context, ref, currency),
+              ]),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -265,7 +287,7 @@ class _AllocHomeContent extends ConsumerWidget {
         ),
         const Spacer(),
         GestureDetector(
-          onTap: () => Navigator.of(context).push(SettingsScreen.route()),
+          onTap: () => MainShell.switchToTab(context, 4, onNavigateTo: widget.onNavigateTo),
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
@@ -288,13 +310,7 @@ class _AllocHomeContent extends ConsumerWidget {
         ),
         const SizedBox(width: 10),
         GestureDetector(
-          onTap: () {
-            if (onNavigateTo != null) {
-              onNavigateTo!(4);
-            } else {
-              Navigator.of(context).push(SettingsScreen.route());
-            }
-          },
+          onTap: () => MainShell.switchToTab(context, 4, onNavigateTo: widget.onNavigateTo),
           child: Container(
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
@@ -379,11 +395,11 @@ class _AllocHomeContent extends ConsumerWidget {
   // ─── Balance Card ──────────────────────────────────────────────────────────
 
   Widget _buildBalanceCard(String currency, int totalIncome, int totalExpenses) {
-    final totalAvailableStr = _formatAmount(state.totalBalance, currency);
+    final totalAvailableStr = _formatAmount(widget.state.totalBalance, currency);
     final totalIncomeStr = _formatAmount(totalIncome, currency);
     final totalSpentStr = _formatAmount(totalExpenses, currency);
 
-    final totalTurnover = totalIncome > 0 ? totalIncome : (state.totalBalance + totalExpenses);
+    final totalTurnover = totalIncome > 0 ? totalIncome : (widget.state.totalBalance + totalExpenses);
     final spentRatio = totalTurnover > 0 ? (totalExpenses / totalTurnover).clamp(0.0, 1.0) : 0.0;
     final int spentFlex = (spentRatio * 100).round().clamp(1, 100);
     final int unspentFlex = 100 - spentFlex;
@@ -557,12 +573,15 @@ class _AllocHomeContent extends ConsumerWidget {
   // ─── Distribution Card ─────────────────────────────────────────────────────
 
   Widget _buildDistributionCard(List<AllocationSlice> slices) {
-    final totalBasisPoints = slices.fold(0, (sum, s) => sum + s.basisPoints);
+    final sortedSlices = List<AllocationSlice>.from(slices)
+      ..sort((a, b) => b.basisPoints.compareTo(a.basisPoints));
+
+    final totalBasisPoints = sortedSlices.fold(0, (sum, s) => sum + s.basisPoints);
     final totalPercent = (totalBasisPoints / 100).round();
 
     final items = <_DistributionItem>[];
-    for (var i = 0; i < slices.length; i++) {
-      final s = slices[i];
+    for (var i = 0; i < sortedSlices.length; i++) {
+      final s = sortedSlices[i];
       final color = _getCategoryColor(s.categoryName, i);
       final percent = s.basisPoints / 100.0;
       items.add(_DistributionItem(
@@ -683,14 +702,22 @@ class _AllocHomeContent extends ConsumerWidget {
     List<AllocationSlice> slices,
     Map<String, int> spendingMap,
     String currency,
+    List<CategoryTreeNode> categoryTree,
+    int totalBase,
   ) {
     final sliceMap = {for (final s in slices) s.categoryId: s};
+    final treeMap = {for (final node in categoryTree) node.entity.category.id: node};
+    final customIcons = ref.watch(categoryIconsMapProvider).value ?? {};
+
+    final sortedBalances = List<CategoryBalance>.from(widget.state.categoryBalances)
+      ..sort((a, b) => b.balance.compareTo(a.balance));
 
     final cards = <Widget>[];
-    for (var i = 0; i < state.categoryBalances.length; i++) {
-      final cb = state.categoryBalances[i];
+    for (var i = 0; i < sortedBalances.length; i++) {
+      final cb = sortedBalances[i];
       final slice = sliceMap[cb.categoryId];
       final percent = slice != null ? (slice.basisPoints / 100).round() : 0;
+      final parentAllocatedMinor = (totalBase * (slice?.basisPoints ?? 0)) ~/ 10000;
       final spentAmount = spendingMap[cb.categoryId] ?? 0;
       final color = _getCategoryColor(cb.categoryName, i);
       final icon = _getCategoryIcon(cb.categoryName);
@@ -698,10 +725,16 @@ class _AllocHomeContent extends ConsumerWidget {
       final total = cb.balance + spentAmount;
       final progress = total > 0 ? (spentAmount / total).clamp(0.0, 1.0) : 0.0;
 
+      final node = treeMap[cb.categoryId];
+      final children = node?.children ?? [];
+      final hasSubcategories = children.isNotEmpty;
+      final isExpanded = _expandedCategoryIds.contains(cb.categoryId);
+      final childBalancesMap = {for (final c in cb.children) c.categoryId: c.balance};
+      final subAllocMap = ref.watch(categoryAllocationsProvider(cb.categoryId)).value ?? {};
+
       cards.add(
         Container(
           margin: const EdgeInsets.only(bottom: 11),
-          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(21),
@@ -713,100 +746,310 @@ class _AllocHomeContent extends ConsumerWidget {
               ),
             ],
           ),
-          child: Column(
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(21),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(21),
+              onTap: node != null
+                  ? () => Navigator.of(context).push(
+                        BucketDetailScreen.route(
+                          node: node,
+                          color: color,
+                          icon: icon,
+                          subtitle: '$percent% of income',
+                          percentageBasisPoints: slice?.basisPoints ?? 0,
+                        ),
+                      )
+                  : null,
+              child: Column(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.24),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(icon, size: 21, color: ink),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          cb.categoryName,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: ink,
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.24),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Center(
+                            child: CategoryIconHelper.buildWidget(
+                              rawIcon: customIcons[cb.categoryId],
+                              categoryName: cb.categoryName,
+                              fallbackIcon: icon,
+                              size: 21,
+                              color: ink,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      cb.categoryName,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: ink,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (hasSubcategories) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF1F3EE),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        '${children.length} sub',
+                                        style: const TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                          color: ink,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '$percent% of income',
+                                style: const TextStyle(
+                                  color: grey,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              _formatAmount(cb.balance, currency),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.5,
+                                color: ink,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            const Text(
+                              'AVAILABLE',
+                              style: TextStyle(
+                                fontSize: 8,
+                                color: grey,
+                                letterSpacing: 0.8,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (hasSubcategories) ...[
+                          const SizedBox(width: 4),
+                          IconButton(
+                            icon: Icon(
+                              isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                              color: grey,
+                              size: 22,
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () {
+                              setState(() {
+                                if (isExpanded) {
+                                  _expandedCategoryIds.remove(cb.categoryId);
+                                } else {
+                                  _expandedCategoryIds.add(cb.categoryId);
+                                }
+                              });
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 5,
+                              backgroundColor: const Color(0xFFF0F1ED),
+                              valueColor: AlwaysStoppedAnimation(color),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
                         Text(
-                          '$percent% of income',
+                          '${_formatAmount(spentAmount, currency)} spent',
                           style: const TextStyle(
+                            fontSize: 9,
                             color: grey,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
+                  ],
+                ),
+              ),
+              if (hasSubcategories && isExpanded) ...[
+                const Divider(height: 1, color: Color(0xFFECEEE9)),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFAFAF8),
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(21)),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        _formatAmount(cb.balance, currency),
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                          color: ink,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'SUBCATEGORIES',
+                            style: TextStyle(
+                              fontSize: 9,
+                              letterSpacing: 0.8,
+                              fontWeight: FontWeight.w800,
+                              color: grey,
+                            ),
+                          ),
+                          Text(
+                            '${children.length} total',
+                            style: const TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                              color: grey,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 3),
-                      const Text(
-                        'AVAILABLE',
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: grey,
-                          letterSpacing: 0.8,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      const SizedBox(height: 8),
+                      ...children.map((child) {
+                        final childId = child.entity.category.id;
+                        final childSpent = spendingMap[childId] ?? 0;
+                        final childBalance = childBalancesMap[childId] ?? 0;
+                        final bp = subAllocMap[childId] ?? (10000 ~/ children.length);
+                        final pctStr = '${(bp / 100).toStringAsFixed(0)}%';
+                        final childAllocatedMinor = (parentAllocatedMinor * bp) ~/ 10000;
+                        int displayAmount = childBalance;
+                        if (displayAmount == 0 && childAllocatedMinor > 0) {
+                          displayAmount = (childAllocatedMinor - childSpent).clamp(0, 1 << 62).toInt();
+                        }
+
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: Center(
+                                  child: CategoryIconHelper.buildWidget(
+                                    rawIcon: customIcons[childId],
+                                    categoryName: child.entity.category.name,
+                                    fallbackIcon: Icons.subdirectory_arrow_right_rounded,
+                                    size: 13,
+                                    color: grey,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        child.entity.category.name,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: ink,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFECEEE9),
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(
+                                        pctStr,
+                                        style: const TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                          color: ink,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    _formatAmount(displayAmount, currency),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: ink,
+                                    ),
+                                  ),
+                                  if (childSpent > 0)
+                                    Text(
+                                      '${_formatAmount(childSpent, currency)} spent',
+                                      style: const TextStyle(
+                                        fontSize: 9,
+                                        color: grey,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
                     ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 5,
-                        backgroundColor: const Color(0xFFF0F1ED),
-                        valueColor: AlwaysStoppedAnimation(color),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    '${_formatAmount(spentAmount, currency)} spent',
-                    style: const TextStyle(
-                      fontSize: 9,
-                      color: grey,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ],
           ),
         ),
-      );
-    }
+      ),
+    ),
+  );
+}
 
     return cards;
   }
@@ -814,14 +1057,17 @@ class _AllocHomeContent extends ConsumerWidget {
   // ─── Activity Section ──────────────────────────────────────────────────────
 
   Widget _buildActivitySection(BuildContext context, WidgetRef ref, String currency) {
-    final recent = state.recentActivity;
+    final recent = widget.state.recentActivity;
 
     return Column(
       children: [
         _buildSectionHeader(
           'Recent activity',
           'SEE ALL',
-          () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TransactionsScreen())),
+          () {
+            ref.read(activitySubTabProvider.notifier).setSubTab(0);
+            MainShell.switchToTab(context, 1, onNavigateTo: widget.onNavigateTo);
+          },
         ),
         const SizedBox(height: 14),
         if (recent.isEmpty)
@@ -864,7 +1110,8 @@ class _AllocHomeContent extends ConsumerWidget {
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      width: 43,
+                      height: 43,
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
@@ -876,7 +1123,14 @@ class _AllocHomeContent extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      child: Icon(icon, size: 19, color: ink),
+                      child: Center(
+                        child: CategoryIconHelper.buildWidget(
+                          categoryName: categoryName,
+                          fallbackIcon: icon,
+                          size: 19,
+                          color: ink,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -958,48 +1212,11 @@ class _AllocHomeContent extends ConsumerWidget {
   }
 
   Color _getCategoryColor(String name, int index) {
-    final lower = name.toLowerCase();
-    if (lower.contains('necessary') || lower.contains('need')) return const Color(0xFFB9F36B);
-    if (lower.contains('savings') || lower.contains('save')) return const Color(0xFF9CC8FF);
-    if (lower.contains('backup') || lower.contains('shield') || lower.contains('emerg')) return const Color(0xFFFFD28C);
-    if (lower.contains('give') || lower.contains('charity')) return const Color(0xFFFFAFC1);
-    if (lower.contains('entertain') || lower.contains('music') || lower.contains('play')) return const Color(0xFFC9B3FF);
-    if (lower.contains('goal')) return const Color(0xFF86EFAC);
-
-    const palette = [
-      Color(0xFFB9F36B),
-      Color(0xFF9CC8FF),
-      Color(0xFFFFD28C),
-      Color(0xFFFFAFC1),
-      Color(0xFFC9B3FF),
-      Color(0xFF86EFAC),
-      Color(0xFFFDE047),
-      Color(0xFF67E8F9),
-    ];
-    return palette[index % palette.length];
+    return CategoryIconHelper.getCategoryColor(name, index);
   }
 
   IconData _getCategoryIcon(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('necessary') || lower.contains('need') || lower.contains('grocery')) {
-      return Icons.shopping_bag_outlined;
-    }
-    if (lower.contains('savings') || lower.contains('save')) {
-      return Icons.savings_outlined;
-    }
-    if (lower.contains('backup') || lower.contains('shield') || lower.contains('emerg')) {
-      return Icons.shield_outlined;
-    }
-    if (lower.contains('give') || lower.contains('charity')) {
-      return Icons.volunteer_activism_outlined;
-    }
-    if (lower.contains('entertain') || lower.contains('fun') || lower.contains('music')) {
-      return Icons.headphones_outlined;
-    }
-    if (lower.contains('goal')) {
-      return Icons.flag_outlined;
-    }
-    return Icons.category_outlined;
+    return CategoryIconHelper.getFallbackIcon(name);
   }
 }
 

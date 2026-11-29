@@ -34,12 +34,13 @@ void main() {
 
     expect(find.text('Your profile'), findsOneWidget);
     expect(find.text('Personal Account'), findsOneWidget);
-    expect(find.text('Cloud sync'), findsOneWidget);
+    expect(find.text('Cloud account'), findsOneWidget);
+    expect(find.text('Log in to account'), findsOneWidget);
     expect(find.text('Local storage'), findsOneWidget);
     expect(find.text('Categories & Allocations'), findsOneWidget);
     expect(find.text('Display currency'), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
-    expect(find.text('Wipe all local data'), findsOneWidget);
+    expect(find.text('Wipe data'), findsOneWidget);
   });
 
   testWidgets('Header displays login icon when logged out', (tester) async {
@@ -54,11 +55,11 @@ void main() {
     expect(find.byIcon(Icons.logout_rounded), findsNothing);
   });
 
-  testWidgets('Tapping Wipe all local data displays redesigned confirmation dialog', (tester) async {
+  testWidgets('Tapping Wipe data displays confirmation dialog', (tester) async {
     await tester.pumpWidget(createWidgetUnderTest());
     await tester.pumpAndSettle();
 
-    final wipeTile = find.text('Wipe all local data');
+    final wipeTile = find.text('Wipe data');
     await tester.ensureVisible(wipeTile);
     await tester.tap(wipeTile);
     await tester.pumpAndSettle();

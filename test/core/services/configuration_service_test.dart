@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' hide isNotNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
@@ -260,6 +260,65 @@ void main() {
     
     await service.updateCurrency('GBP');
     expect(await settingsRepo.getPrimaryCurrency(), 'GBP');
+  });
+
+  test('Safe delete category with balance transfers funds and reallocates percentage', () async {
+    // Add Wants
+    await service.addCategory('Wants');
+    final cats = await db.select(db.categories).get();
+    final needs = cats.firstWhere((c) => c.name == 'Needs');
+    final wants = cats.firstWhere((c) => c.name == 'Wants');
+
+    // Set allocations: Needs 60%, Wants 40%
+    await service.updateAllocations(configId, {needs.id: 6000, wants.id: 4000});
+
+    // Add balance of 5000 to Wants
+    await insertLedgerEntry(db, wants.accountId!, 5000);
+    expect(await BalanceService(db).getAccountBalance(wants.accountId!), 5000);
+    expect(await BalanceService(db).getAccountBalance(needs.accountId!), 0);
+
+    // Safely delete Wants: transfer funds to Needs, reallocate percentage to Needs
+    await service.deleteCategory(
+      wants.id,
+      targetTransferAccountId: needs.accountId!,
+      targetReallocateCategoryId: needs.id,
+    );
+
+    // Verify balance transferred
+    expect(await BalanceService(db).getAccountBalance(wants.accountId!), 0);
+    expect(await BalanceService(db).getAccountBalance(needs.accountId!), 5000);
+
+    // Verify percentage reallocated to 100% (10,000 bp)
+    final remainingRules = await db.select(db.allocationRules).get();
+    expect(remainingRules.length, 1);
+    expect(remainingRules.first.categoryId, needs.id);
+    expect(remainingRules.first.percentageBasisPoints, 10000);
+  });
+
+  test('Deleting only subcategory reverts parent container to spendable leaf category', () async {
+    // Needs currently has 0 balance
+    // Add subcategory 'Groceries' under Needs
+    await service.addCategory('Groceries', parentId: needsCatId);
+
+    // Needs should now be a container (accountId is null)
+    var needsCat = await (db.select(db.categories)..where((c) => c.id.equals(needsCatId))).getSingle();
+    expect(needsCat.accountId, isNull);
+
+    final groceries = (await db.select(db.categories).get()).firstWhere((c) => c.name == 'Groceries');
+    expect(groceries.parentId, needsCatId);
+    expect(groceries.accountId, isNotNull);
+
+    // Delete Groceries (the only subcategory)
+    await service.deleteCategory(groceries.id);
+
+    // Needs should now be reverted to a spendable leaf category (accountId is restored/created)
+    needsCat = await (db.select(db.categories)..where((c) => c.id.equals(needsCatId))).getSingle();
+    expect(needsCat.accountId, isNotNull);
+
+    // Subcategory configs should be cleaned up
+    final childConfigs = await (db.select(db.allocationConfigs)
+      ..where((c) => c.parentCategoryId.equals(needsCatId))).get();
+    expect(childConfigs, isEmpty);
   });
 
   // ─── Migration ─────────────────────────────────────────────────────────────

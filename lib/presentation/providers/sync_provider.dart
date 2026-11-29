@@ -7,6 +7,8 @@ import 'balance_providers.dart';
 import 'transaction_providers.dart';
 import 'category_providers.dart';
 import 'goal_providers.dart';
+import 'onboarding_providers.dart';
+import 'settings_providers.dart';
 
 final syncServiceProvider = Provider<SyncService>((ref) {
   final db = ref.watch(databaseProvider);
@@ -83,6 +85,8 @@ class SyncNotifier extends Notifier<SyncState> {
       );
 
       // Invalidate relevant UI state so data refreshes
+      ref.invalidate(isOnboardingCompleteProvider);
+      ref.invalidate(primaryCurrencyProvider);
       ref.invalidate(dashboardStateProvider);
       ref.invalidate(totalInternalBalanceProvider);
       ref.invalidate(categoryBalanceProvider);

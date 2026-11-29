@@ -18,6 +18,29 @@ class MainShell extends ConsumerStatefulWidget {
   static MainShellState? of(BuildContext context) {
     return context.findAncestorStateOfType<MainShellState>();
   }
+
+  static void switchToTab(
+    BuildContext context,
+    int index, {
+    void Function(int)? onNavigateTo,
+  }) {
+    if (onNavigateTo != null) {
+      onNavigateTo(index);
+      return;
+    }
+    final shell = of(context);
+    if (shell != null) {
+      shell.setTab(index);
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+      return;
+    }
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => MainShell(initialIndex: index)),
+      (route) => false,
+    );
+  }
 }
 
 class MainShellState extends ConsumerState<MainShell> {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/database/database.dart';
 import '../../../../core/domain/money.dart';
 import '../../../../core/domain/transaction.dart';
 import '../../../../core/database/repositories/category_repository.dart';
@@ -13,6 +14,7 @@ import '../../../providers/dashboard_providers.dart';
 import '../../../providers/financial_controller.dart';
 import '../../../providers/settings_providers.dart';
 import '../../../components/app_numpad.dart';
+import '../../../components/category_icon_picker.dart';
 import '../transfer/transfer_screen.dart';
 
 class ExpenseScreen extends ConsumerStatefulWidget {
@@ -27,12 +29,13 @@ class ExpenseScreen extends ConsumerStatefulWidget {
 class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
   static const Color dark = Color(0xFF101110);
   static const Color lime = Color(0xFFB9F36B);
+  static const Color lightRed = Color(0xFFFF6B6B);
   static const Color muted = Color(0xFF858982);
   static const Color bg = Color(0xFFF6F7F4);
 
   static const Map<String, (IconData, Color)> _bucketVisuals = {
     'necessary': (Icons.home_rounded, Color(0xFFB9F36B)),
-    'savings': (Icons.savings_rounded, Color(0xFF9DC5FF)),
+    'savings': (Icons.account_balance_wallet_rounded, Color(0xFF9DC5FF)),
     'backup': (Icons.shield_rounded, Color(0xFFFFC58A)),
     'giving': (Icons.favorite_rounded, Color(0xFFE6A9C5)),
     'lifestyle': (Icons.spa_rounded, Color(0xFFC3B3FF)),
@@ -52,10 +55,8 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
   late final TextEditingController _amountController;
   String? _selectedCategoryId;
   String? _selectedCategoryName;
-  String? _selectedDestinationId;
-  DateTime _selectedDate = DateTime.now();
-  final TextEditingController _merchantController = TextEditingController();
-  final TextEditingController _noteController = TextEditingController();
+  String? _selectedReasonId;
+  String? _selectedReasonName;
   bool _isSubmitting = false;
 
   @override
@@ -78,8 +79,6 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
   @override
   void dispose() {
     _amountController.dispose();
-    _merchantController.dispose();
-    _noteController.dispose();
     super.dispose();
   }
 
@@ -118,23 +117,16 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
   }
 
   (IconData, Color) _getVisuals(String name, int index) {
-    final key = name.toLowerCase().trim();
-    if (_bucketVisuals.containsKey(key)) {
-      return _bucketVisuals[key]!;
-    }
-    for (final entry in _bucketVisuals.entries) {
-      if (key.contains(entry.key)) {
-        return entry.value;
-      }
-    }
-    final color = _fallbackColors[index % _fallbackColors.length];
-    return (Icons.account_balance_wallet_rounded, color);
+    return (
+      CategoryIconHelper.getFallbackIcon(name),
+      CategoryIconHelper.getCategoryColor(name, index),
+    );
   }
 
   bool get _isValid =>
       _parseAmount().minorUnits > 0 &&
       _selectedCategoryId != null &&
-      _selectedDestinationId != null;
+      _selectedReasonId != null;
 
   Future<void> _submit() async {
     final amount = _parseAmount();
@@ -157,33 +149,14 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
 
     try {
       final now = DateTime.now();
-      final txDate = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        now.hour,
-        now.minute,
-        now.second,
-      );
-
-      final merchantText = _merchantController.text.trim();
-      final noteText = _noteController.text.trim();
-
-      String title;
-      if (merchantText.isNotEmpty && noteText.isNotEmpty) {
-        title = '$merchantText • $noteText';
-      } else if (merchantText.isNotEmpty) {
-        title = merchantText;
-      } else if (noteText.isNotEmpty) {
-        title = noteText;
-      } else {
-        title = _selectedCategoryName ?? 'Expense';
-      }
+      final title = (_selectedReasonName?.trim().isNotEmpty == true)
+          ? _selectedReasonName!.trim()
+          : (_selectedCategoryName ?? 'Expense');
 
       final tx = FinancialTransaction(
         id: const Uuid().v4(),
         amount: amount,
-        date: txDate,
+        date: now,
         type: TransactionType.expense,
         title: title,
         categoryId: _selectedCategoryId,
@@ -194,7 +167,7 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
       await ref.read(financialControllerProvider.notifier).addExpense(
             transaction: tx,
             categoryId: _selectedCategoryId!,
-            externalSinkAccountId: _selectedDestinationId!,
+            externalSinkAccountId: _selectedReasonId!,
           );
 
       final error = ref.read(financialControllerProvider).error;
@@ -319,21 +292,24 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
   Widget build(BuildContext context) {
     final currencySymbol = ref.watch(primaryCurrencyProvider).value ?? '₹';
     final categoriesAsync = ref.watch(spendableCategoriesProvider);
-    final destinationsAsync = ref.watch(externalAccountsProvider);
+    final reasonsAsync = ref.watch(expenseReasonsProvider);
     final slicesAsync = ref.watch(allocationBreakdownProvider);
 
-    // Auto-select destination ("General Expense")
-    destinationsAsync.whenData((accounts) {
-      if (_selectedDestinationId == null && accounts.isNotEmpty) {
-        final defaultDest = accounts
-                .where((a) =>
-                    a.name.toLowerCase().contains('expense') ||
-                    a.name.toLowerCase().contains('general'))
+    // Auto-select reason ("Groceries" or "General Expense")
+    reasonsAsync.whenData((reasons) {
+      if (_selectedReasonId == null && reasons.isNotEmpty) {
+        final defaultReason = reasons
+                .where((r) =>
+                    r.name.toLowerCase().contains('grocer') ||
+                    r.name.toLowerCase().contains('general'))
                 .firstOrNull ??
-            accounts.first;
+            reasons.first;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _selectedDestinationId == null) {
-            setState(() => _selectedDestinationId = defaultDest.id);
+          if (mounted && _selectedReasonId == null) {
+            setState(() {
+              _selectedReasonId = defaultReason.id;
+              _selectedReasonName = defaultReason.name;
+            });
           }
         });
       }
@@ -387,11 +363,7 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
                   const SizedBox(height: 13),
                   _buildBucketSelection(categoriesAsync, slicesAsync, currencySymbol),
                   const SizedBox(height: 20),
-                  _buildMerchantField(),
-                  const SizedBox(height: 14),
-                  _buildDateField(context),
-                  const SizedBox(height: 14),
-                  _buildNoteField(),
+                  _buildExpenseReasonCard(reasonsAsync),
                   const SizedBox(height: 24),
                   _buildBalancePreview(currentAmountMinor, currencySymbol),
                   const SizedBox(height: 25),
@@ -475,106 +447,90 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
   }
 
   Widget _buildAmountCard(String currencySymbol) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(21),
-      decoration: BoxDecoration(
-        color: dark,
-        borderRadius: BorderRadius.circular(25),
-        boxShadow: [
-          BoxShadow(
-            color: dark.withValues(alpha: 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text(
-                'EXPENSE AMOUNT',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
-                  color: Color(0xFFB6B9B2),
-                ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _showAmountEditorSheet(context),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(21),
+        decoration: BoxDecoration(
+          color: dark,
+          borderRadius: BorderRadius.circular(25),
+          boxShadow: [
+            BoxShadow(
+              color: dark.withValues(alpha: 0.18),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'EXPENSE AMOUNT',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: Color(0xFFB6B9B2),
               ),
-              const Spacer(),
-              GestureDetector(
-                onTap: () => _showAmountEditorSheet(context),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.dialpad_rounded, size: 12, color: Colors.white70),
-                      SizedBox(width: 4),
-                      Text('Numpad', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                currencySymbol,
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w600,
-                  color: lime,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: TextField(
-                  controller: _amountController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  currencySymbol,
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 43,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1.8,
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w600,
+                    color: lightRed,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Container(height: 1, color: const Color(0xFF343832)),
-          const SizedBox(height: 13),
-          const Row(
-            children: [
-              Icon(Icons.account_balance_wallet_rounded, size: 15, color: lime),
-              SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  'Expense will be deducted from one bucket',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFFCED1CA),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: TextField(
+                    controller: _amountController,
+                    keyboardType: TextInputType.none,
+                    showCursor: false,
+                    enableInteractiveSelection: false,
+                    onTap: () => _showAmountEditorSheet(context),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 43,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.8,
+                    ),
+                    decoration: const InputDecoration(
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: 18),
+            Container(height: 1, color: const Color(0xFF343832)),
+            const SizedBox(height: 13),
+            const Row(
+              children: [
+                Icon(Icons.account_balance_wallet_rounded, size: 15, color: lightRed),
+                SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'Expense will be deducted from one bucket',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFFCED1CA),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -635,6 +591,8 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
           }
         }
 
+        final customIcons = ref.watch(categoryIconsMapProvider).value ?? {};
+
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -652,7 +610,7 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
           child: Column(
             children: List.generate(categories.length, (index) {
               final cat = categories[index].category;
-              final (icon, color) = _getVisuals(cat.name, index);
+              final (fallbackIcon, color) = _getVisuals(cat.name, index);
               final isSelected = cat.id == _selectedCategoryId;
 
               final bp = sliceMap[cat.id] ?? 0;
@@ -663,7 +621,8 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
               final balanceStr = 'Available: ${_formatCurrency(balanceMinor, currencySymbol)}';
 
               final option = _BucketOption(
-                icon: icon,
+                rawIcon: customIcons[cat.id],
+                fallbackIcon: fallbackIcon,
                 name: cat.name,
                 description: balanceStr,
                 percentage: pctStr,
@@ -693,74 +652,48 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
     );
   }
 
-  Widget _buildMerchantField() {
-    return _InputCard(
-      label: 'MERCHANT / CATEGORY',
-      child: Row(
-        children: [
-          const Icon(
-            Icons.storefront_outlined,
-            size: 19,
-            color: Color(0xFF74796F),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: TextField(
-              controller: _merchantController,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF252923),
-              ),
-              decoration: const InputDecoration(
-                hintText: 'e.g. Grocery shopping, Cafe',
-                hintStyle: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF9A9E97),
-                ),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  IconData _getReasonIcon(String name) {
+    final lower = name.toLowerCase();
+    if (lower.contains('grocer')) return Icons.local_grocery_store_rounded;
+    if (lower.contains('dining') || lower.contains('food') || lower.contains('cafe') || lower.contains('restaurant')) return Icons.restaurant_rounded;
+    if (lower.contains('transport') || lower.contains('fuel') || lower.contains('cab') || lower.contains('travel')) return Icons.directions_car_rounded;
+    if (lower.contains('shop') || lower.contains('cloth')) return Icons.shopping_bag_rounded;
+    if (lower.contains('bill') || lower.contains('utilit') || lower.contains('electric') || lower.contains('wifi')) return Icons.receipt_long_rounded;
+    if (lower.contains('entertain') || lower.contains('movie') || lower.contains('game')) return Icons.movie_rounded;
+    if (lower.contains('health') || lower.contains('medic') || lower.contains('doctor')) return Icons.medical_services_rounded;
+    if (lower.contains('rent')) return Icons.home_rounded;
+    return Icons.sell_rounded;
   }
 
-  Widget _buildDateField(BuildContext context) {
-    final dateStr = DateFormat('d MMMM yyyy').format(_selectedDate);
+  Widget _buildExpenseReasonCard(AsyncValue<List<AccountEntity>> reasonsAsync) {
+    final displayName = _selectedReasonName ?? 'Select Expense Reason';
+    final icon = _getReasonIcon(displayName);
 
     return GestureDetector(
-      onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: _selectedDate,
-          firstDate: DateTime(2020),
-          lastDate: DateTime(2035),
-        );
-        if (picked != null) {
-          setState(() => _selectedDate = picked);
-        }
-      },
+      onTap: () => _showReasonSelectorSheet(context),
       child: _InputCard(
-        label: 'EXPENSE DATE',
+        label: 'EXPENSE REASON / PAYEE',
         child: Row(
           children: [
-            const Icon(
-              Icons.calendar_today_rounded,
-              size: 18,
-              color: Color(0xFF74796F),
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F2ED),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                icon,
+                size: 18,
+                color: dark,
+              ),
             ),
-            const SizedBox(width: 11),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
-                dateStr,
+                displayName,
                 style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                   color: Color(0xFF252923),
                 ),
               ),
@@ -775,36 +708,241 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
     );
   }
 
-  Widget _buildNoteField() {
-    return _InputCard(
-      label: 'NOTE (OPTIONAL)',
-      child: Row(
-        children: [
-          const Icon(
-            Icons.notes_rounded,
-            size: 19,
-            color: Color(0xFF74796F),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: TextField(
-              controller: _noteController,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF252923),
-              ),
-              decoration: const InputDecoration(
-                hintText: 'Add a description...',
-                hintStyle: TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF9A9E97),
+  void _showReasonSelectorSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final reasonsAsync = ref.watch(expenseReasonsProvider);
+
+            return SafeArea(
+              child: Container(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.7,
                 ),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        const Text(
+                          'Expense Reason / Type',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: dark,
+                          ),
+                        ),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: () => _showAddReasonDialog(context),
+                          icon: const Icon(Icons.add_rounded, size: 18, color: dark),
+                          label: const Text(
+                            'Add',
+                            style: TextStyle(
+                              color: dark,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                          style: TextButton.styleFrom(
+                            backgroundColor: const Color(0xFFF0F2ED),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Flexible(
+                      child: reasonsAsync.when(
+                        data: (reasons) {
+                          if (reasons.isEmpty) {
+                            return const Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Text(
+                                'No expense reasons yet. Tap "Add" to create one.',
+                                style: TextStyle(color: muted, fontSize: 13),
+                                textAlign: TextAlign.center,
+                              ),
+                            );
+                          }
+                          return ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: reasons.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFF1F3EE)),
+                            itemBuilder: (ctx, index) {
+                              final r = reasons[index];
+                              final isSelected = r.id == _selectedReasonId;
+                              final icon = _getReasonIcon(r.name);
+
+                              return ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                leading: Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: isSelected ? dark : const Color(0xFFF0F2ED),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    icon,
+                                    size: 20,
+                                    color: isSelected ? lightRed : dark,
+                                  ),
+                                ),
+                                title: Text(
+                                  r.name,
+                                  style: TextStyle(
+                                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                    color: dark,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFFC24141)),
+                                      tooltip: 'Delete reason',
+                                      onPressed: () async {
+                                        final confirmed = await showDialog<bool>(
+                                          context: context,
+                                          builder: (dialogCtx) => AlertDialog(
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                                            title: Text('Delete "${r.name}"?'),
+                                            content: const Text(
+                                              'Are you sure you want to remove this expense reason?',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(dialogCtx, false),
+                                                child: const Text('Cancel', style: TextStyle(color: muted)),
+                                              ),
+                                              ElevatedButton(
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor: Colors.redAccent,
+                                                  foregroundColor: Colors.white,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(12),
+                                                  ),
+                                                ),
+                                                onPressed: () => Navigator.pop(dialogCtx, true),
+                                                child: const Text('Delete'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+
+                                        if (confirmed == true) {
+                                          final success = await ref
+                                              .read(expenseReasonsProvider.notifier)
+                                              .deleteReason(r.id);
+                                          if (!success && mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Cannot delete reason that already has recorded transactions.',
+                                                ),
+                                                behavior: SnackBarBehavior.floating,
+                                              ),
+                                            );
+                                          } else if (mounted && _selectedReasonId == r.id) {
+                                            setState(() {
+                                              _selectedReasonId = null;
+                                              _selectedReasonName = null;
+                                            });
+                                          }
+                                        }
+                                      },
+                                    ),
+                                    if (isSelected)
+                                      const Icon(Icons.check_circle_rounded, color: Color(0xFF42552E), size: 22)
+                                    else
+                                      const SizedBox(width: 22),
+                                  ],
+                                ),
+                                onTap: () {
+                                  setState(() {
+                                    _selectedReasonId = r.id;
+                                    _selectedReasonName = r.name;
+                                  });
+                                  Navigator.pop(sheetCtx);
+                                },
+                              );
+                            },
+                          );
+                        },
+                        loading: () => const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator(color: dark)),
+                        ),
+                        error: (e, _) => Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text('Error: $e', style: const TextStyle(color: Colors.redAccent)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showAddReasonDialog(BuildContext context) {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Add Expense Reason', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            hintText: 'e.g. Coffee, Fuel, Subscription',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: muted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: dark,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
+            onPressed: () async {
+              final name = controller.text.trim();
+              if (name.isNotEmpty) {
+                final newReason = await ref.read(expenseReasonsProvider.notifier).addReason(name);
+                if (mounted) {
+                  setState(() {
+                    _selectedReasonId = newReason.id;
+                    _selectedReasonName = newReason.name;
+                  });
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+              }
+            },
+            child: const Text('Add'),
           ),
         ],
       ),
@@ -1010,17 +1148,35 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: dark),
                   ),
                   const SizedBox(height: 16),
-                  Text(
-                    '₹ ${_formatAmountDisplay()}',
-                    style: const TextStyle(
-                      fontSize: 36,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1,
-                      color: dark,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      const Text(
+                        '₹ ',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w700,
+                          color: lightRed,
+                        ),
+                      ),
+                      Text(
+                        _formatAmountDisplay(),
+                        style: const TextStyle(
+                          fontSize: 38,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -1,
+                          color: dark,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 20),
                   AppNumpad(
+                    textColor: dark,
+                    buttonColor: const Color(0xFFF2F4EF),
+                    buttonBorderColor: const Color(0xFFE2E5DC),
                     onDigitTap: (digit) {
                       setModalState(() {
                         if (_amountString == '0') {
@@ -1109,14 +1265,6 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
                   });
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.today_rounded, color: dark),
-                title: const Text('Set Date to Today', style: TextStyle(fontWeight: FontWeight.w700)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _selectedDate = DateTime.now());
-                },
-              ),
             ],
           ),
         ),
@@ -1126,7 +1274,8 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
 }
 
 class _BucketOption extends StatelessWidget {
-  final IconData icon;
+  final String? rawIcon;
+  final IconData fallbackIcon;
   final String name;
   final String description;
   final String percentage;
@@ -1135,7 +1284,8 @@ class _BucketOption extends StatelessWidget {
   final VoidCallback onTap;
 
   const _BucketOption({
-    required this.icon,
+    this.rawIcon,
+    required this.fallbackIcon,
     required this.name,
     required this.description,
     required this.percentage,
@@ -1160,7 +1310,14 @@ class _BucketOption extends StatelessWidget {
                 color: color.withValues(alpha: 0.23),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: const Color(0xFF252923), size: 19),
+              alignment: Alignment.center,
+              child: CategoryIconHelper.buildWidget(
+                rawIcon: rawIcon,
+                categoryName: name,
+                fallbackIcon: fallbackIcon,
+                size: 19,
+                color: const Color(0xFF252923),
+              ),
             ),
             const SizedBox(width: 11),
             Expanded(

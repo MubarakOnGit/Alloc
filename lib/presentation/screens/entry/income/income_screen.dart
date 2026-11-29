@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/database/database.dart';
 import '../../../../core/domain/money.dart';
 import '../../../../core/domain/transaction.dart';
 import '../../../providers/account_providers.dart';
 import '../../../providers/dashboard_providers.dart';
 import '../../../providers/financial_controller.dart';
 import '../../../providers/settings_providers.dart';
+import '../../../providers/category_providers.dart';
 import '../../../components/app_numpad.dart';
+import '../../../components/category_icon_picker.dart';
 
 class IncomeScreen extends ConsumerStatefulWidget {
   const IncomeScreen({super.key});
@@ -26,7 +29,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
 
   static const Map<String, (IconData, Color)> _bucketVisuals = {
     'necessary': (Icons.home_rounded, Color(0xFFB9F36B)),
-    'savings': (Icons.savings_rounded, Color(0xFF9DC5FF)),
+    'savings': (Icons.account_balance_wallet_rounded, Color(0xFF9DC5FF)),
     'backup': (Icons.shield_rounded, Color(0xFFFFC58A)),
     'giving': (Icons.favorite_rounded, Color(0xFFE6A9C5)),
     'lifestyle': (Icons.spa_rounded, Color(0xFFC3B3FF)),
@@ -46,8 +49,6 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
   late final TextEditingController _amountController;
   String? _selectedSourceId;
   String? _selectedSourceName;
-  DateTime _selectedDate = DateTime.now();
-  final TextEditingController _noteController = TextEditingController();
   bool _isSubmitting = false;
 
   @override
@@ -66,7 +67,6 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
   @override
   void dispose() {
     _amountController.dispose();
-    _noteController.dispose();
     super.dispose();
   }
 
@@ -107,17 +107,10 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
   }
 
   (IconData, Color) _getVisuals(String name, int index) {
-    final key = name.toLowerCase().trim();
-    if (_bucketVisuals.containsKey(key)) {
-      return _bucketVisuals[key]!;
-    }
-    for (final entry in _bucketVisuals.entries) {
-      if (key.contains(entry.key)) {
-        return entry.value;
-      }
-    }
-    final color = _fallbackColors[index % _fallbackColors.length];
-    return (Icons.account_balance_wallet_rounded, color);
+    return (
+      CategoryIconHelper.getFallbackIcon(name),
+      CategoryIconHelper.getCategoryColor(name, index),
+    );
   }
 
   Future<void> _submit() async {
@@ -146,23 +139,14 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
 
     try {
       final now = DateTime.now();
-      final txDate = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        now.hour,
-        now.minute,
-        now.second,
-      );
-
-      final title = _noteController.text.trim().isNotEmpty
-          ? _noteController.text.trim()
-          : (_selectedSourceName ?? 'Income');
+      final title = _selectedSourceName?.trim().isNotEmpty == true
+          ? _selectedSourceName!.trim()
+          : 'Salary';
 
       final tx = FinancialTransaction(
         id: const Uuid().v4(),
         amount: amount,
-        date: txDate,
+        date: now,
         type: TransactionType.income,
         title: title,
         createdAt: now,
@@ -196,7 +180,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
   @override
   Widget build(BuildContext context) {
     final currencySymbol = ref.watch(primaryCurrencyProvider).value ?? '₹';
-    final sourcesAsync = ref.watch(externalAccountsProvider);
+    final sourcesAsync = ref.watch(incomeSourcesProvider);
     final slicesAsync = ref.watch(allocationBreakdownProvider);
 
     // Auto-select initial source if not set
@@ -238,10 +222,6 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                   _buildAmountSection(currencySymbol),
                   const SizedBox(height: 24),
                   _buildIncomeSourceCard(sourcesAsync),
-                  const SizedBox(height: 16),
-                  _buildDateSection(context),
-                  const SizedBox(height: 16),
-                  _buildNoteSection(),
                   const SizedBox(height: 29),
                   _buildAllocationHeader(),
                   const SizedBox(height: 14),
@@ -330,6 +310,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
 
   Widget _buildAmountSection(String currencySymbol) {
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => _showAmountEditorSheet(context),
       child: Container(
         width: double.infinity,
@@ -348,34 +329,14 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Text(
-                  'INCOME AMOUNT',
-                  style: TextStyle(
-                    color: Color(0xFFB6B9B2),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.edit_outlined, size: 12, color: Colors.white70),
-                      SizedBox(width: 4),
-                      Text('Edit', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-              ],
+            const Text(
+              'INCOME AMOUNT',
+              style: TextStyle(
+                color: Color(0xFFB6B9B2),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+              ),
             ),
             const SizedBox(height: 19),
             Row(
@@ -393,7 +354,10 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                 Expanded(
                   child: TextField(
                     controller: _amountController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: TextInputType.none,
+                    showCursor: false,
+                    enableInteractiveSelection: false,
+                    onTap: () => _showAmountEditorSheet(context),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 43,
@@ -433,27 +397,47 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
     );
   }
 
-  Widget _buildIncomeSourceCard(AsyncValue<List<dynamic>> sourcesAsync) {
-    final displayName = _selectedSourceName ?? 'Monthly salary';
+  IconData _getSourceIcon(String name) {
+    final lower = name.toLowerCase();
+    if (lower.contains('salary')) return Icons.payments_rounded;
+    if (lower.contains('freelance')) return Icons.laptop_mac_rounded;
+    if (lower.contains('business')) return Icons.storefront_rounded;
+    if (lower.contains('invest')) return Icons.trending_up_rounded;
+    if (lower.contains('gift')) return Icons.card_giftcard_rounded;
+    if (lower.contains('rent')) return Icons.home_work_rounded;
+    if (lower.contains('bonus')) return Icons.star_rounded;
+    return Icons.account_balance_wallet_rounded;
+  }
+
+  Widget _buildIncomeSourceCard(AsyncValue<List<AccountEntity>> sourcesAsync) {
+    final displayName = _selectedSourceName ?? 'Select Income Source';
+    final icon = _getSourceIcon(displayName);
 
     return GestureDetector(
-      onTap: () => _showSourceSelectorSheet(context, sourcesAsync),
+      onTap: () => _showSourceSelectorSheet(context),
       child: _InputCard(
-        label: 'INCOME SOURCE',
+        label: 'INCOME SOURCE / METHOD',
         child: Row(
           children: [
-            const Icon(
-              Icons.work_outline_rounded,
-              size: 19,
-              color: Color(0xFF74796F),
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F2ED),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                icon,
+                size: 18,
+                color: dark,
+              ),
             ),
-            const SizedBox(width: 11),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 displayName,
                 style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                   color: Color(0xFF252923),
                 ),
               ),
@@ -464,88 +448,6 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildDateSection(BuildContext context) {
-    final dateStr = DateFormat('d MMMM yyyy').format(_selectedDate);
-
-    return GestureDetector(
-      onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: _selectedDate,
-          firstDate: DateTime(2020),
-          lastDate: DateTime(2035),
-        );
-        if (picked != null) {
-          setState(() => _selectedDate = picked);
-        }
-      },
-      child: _InputCard(
-        label: 'DATE RECEIVED',
-        child: Row(
-          children: [
-            const Icon(
-              Icons.calendar_today_rounded,
-              size: 18,
-              color: Color(0xFF74796F),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Text(
-                dateStr,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF252923),
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: Color(0xFF858982),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNoteSection() {
-    return _InputCard(
-      label: 'NOTE (OPTIONAL)',
-      child: Row(
-        children: [
-          const Icon(
-            Icons.notes_rounded,
-            size: 19,
-            color: Color(0xFF74796F),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: TextField(
-              controller: _noteController,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF252923),
-              ),
-              decoration: const InputDecoration(
-                hintText: 'Add a description...',
-                hintStyle: TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF9A9E97),
-                  fontWeight: FontWeight.normal,
-                ),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -610,6 +512,8 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
           );
         }
 
+        final customIcons = ref.watch(categoryIconsMapProvider).value ?? {};
+
         return Container(
           padding: const EdgeInsets.all(17),
           decoration: BoxDecoration(
@@ -627,14 +531,15 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
           child: Column(
             children: List.generate(slices.length, (index) {
               final slice = slices[index];
-              final (icon, color) = _getVisuals(slice.categoryName, index);
+              final (fallbackIcon, color) = _getVisuals(slice.categoryName, index);
 
               final pctStr = '${(slice.basisPoints / 100).toStringAsFixed(0)}%';
               final sliceMinor = (amountMinor * slice.basisPoints) ~/ 10000;
               final amountStr = _formatCurrency(sliceMinor, currencySymbol);
 
               final row = _AllocationRow(
-                icon: icon,
+                rawIcon: customIcons[slice.categoryId],
+                fallbackIcon: fallbackIcon,
                 name: slice.categoryName,
                 percentage: pctStr,
                 amount: amountStr,
@@ -777,7 +682,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                   Text(
                     '₹ ${_formatAmountDisplay()}',
                     style: const TextStyle(
-                      fontSize: 36,
+                      fontSize: 38,
                       fontWeight: FontWeight.w900,
                       letterSpacing: -1,
                       color: dark,
@@ -785,6 +690,9 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                   ),
                   const SizedBox(height: 20),
                   AppNumpad(
+                    textColor: dark,
+                    buttonColor: const Color(0xFFF2F4EF),
+                    buttonBorderColor: const Color(0xFFE2E5DC),
                     onDigitTap: (digit) {
                       setModalState(() {
                         if (_amountString == '0') {
@@ -851,67 +759,244 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
     );
   }
 
-  void _showSourceSelectorSheet(BuildContext context, AsyncValue<List<dynamic>> sourcesAsync) {
+  void _showSourceSelectorSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: Text(
-                    'Select Income Source',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: dark),
-                  ),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final sourcesAsync = ref.watch(incomeSourcesProvider);
+
+            return SafeArea(
+              child: Container(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.7,
                 ),
-                const SizedBox(height: 10),
-                sourcesAsync.when(
-                  data: (sources) {
-                    if (sources.isEmpty) {
-                      return const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('No external source accounts found.', style: TextStyle(color: muted)),
-                      );
-                    }
-                    return Column(
-                      children: sources.map((s) {
-                        final isSelected = s.id == _selectedSourceId;
-                        return ListTile(
-                          leading: const Icon(Icons.work_outline_rounded, color: dark),
-                          title: Text(
-                            s.name,
+                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        const Text(
+                          'Income Method / Source',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: dark,
+                          ),
+                        ),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: () => _showAddSourceDialog(context),
+                          icon: const Icon(Icons.add_rounded, size: 18, color: dark),
+                          label: const Text(
+                            'Add',
                             style: TextStyle(
-                              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                               color: dark,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
                             ),
                           ),
-                          trailing: isSelected ? const Icon(Icons.check_circle_rounded, color: lime) : null,
-                          onTap: () {
-                            setState(() {
-                              _selectedSourceId = s.id;
-                              _selectedSourceName = s.name;
-                            });
-                            Navigator.pop(ctx);
-                          },
-                        );
-                      }).toList(),
-                    );
-                  },
-                  loading: () => const Center(child: CircularProgressIndicator(color: dark)),
-                  error: (e, _) => Text('Error: $e'),
+                          style: TextButton.styleFrom(
+                            backgroundColor: const Color(0xFFF0F2ED),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Flexible(
+                      child: sourcesAsync.when(
+                        data: (sources) {
+                          if (sources.isEmpty) {
+                            return const Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Text(
+                                'No income sources yet. Tap "Add" to create one.',
+                                style: TextStyle(color: muted, fontSize: 13),
+                                textAlign: TextAlign.center,
+                              ),
+                            );
+                          }
+                          return ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: sources.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFF1F3EE)),
+                            itemBuilder: (ctx, index) {
+                              final s = sources[index];
+                              final isSelected = s.id == _selectedSourceId;
+                              final icon = _getSourceIcon(s.name);
+
+                              return ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                leading: Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: isSelected ? dark : const Color(0xFFF0F2ED),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    icon,
+                                    size: 20,
+                                    color: isSelected ? lime : dark,
+                                  ),
+                                ),
+                                title: Text(
+                                  s.name,
+                                  style: TextStyle(
+                                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                    color: dark,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFFC24141)),
+                                      tooltip: 'Delete source',
+                                      onPressed: () async {
+                                        final confirmed = await showDialog<bool>(
+                                          context: context,
+                                          builder: (dialogCtx) => AlertDialog(
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                                            title: Text('Delete "${s.name}"?'),
+                                            content: const Text(
+                                              'Are you sure you want to remove this income source?',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(dialogCtx, false),
+                                                child: const Text('Cancel', style: TextStyle(color: muted)),
+                                              ),
+                                              ElevatedButton(
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor: Colors.redAccent,
+                                                  foregroundColor: Colors.white,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(12),
+                                                  ),
+                                                ),
+                                                onPressed: () => Navigator.pop(dialogCtx, true),
+                                                child: const Text('Delete'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+
+                                        if (confirmed == true) {
+                                          final success = await ref
+                                              .read(incomeSourcesProvider.notifier)
+                                              .deleteSource(s.id);
+                                          if (!success && mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Cannot delete source that already has recorded transactions.',
+                                                ),
+                                                behavior: SnackBarBehavior.floating,
+                                              ),
+                                            );
+                                          } else if (mounted && _selectedSourceId == s.id) {
+                                            setState(() {
+                                              _selectedSourceId = null;
+                                              _selectedSourceName = null;
+                                            });
+                                          }
+                                        }
+                                      },
+                                    ),
+                                    if (isSelected)
+                                      const Icon(Icons.check_circle_rounded, color: Color(0xFF42552E), size: 22)
+                                    else
+                                      const SizedBox(width: 22),
+                                  ],
+                                ),
+                                onTap: () {
+                                  setState(() {
+                                    _selectedSourceId = s.id;
+                                    _selectedSourceName = s.name;
+                                  });
+                                  Navigator.pop(sheetCtx);
+                                },
+                              );
+                            },
+                          );
+                        },
+                        loading: () => const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator(color: dark)),
+                        ),
+                        error: (e, _) => Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text('Error: $e', style: const TextStyle(color: Colors.redAccent)),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
+    );
+  }
+
+  void _showAddSourceDialog(BuildContext context) {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Add Income Source', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            hintText: 'e.g. Consulting, Bonus, Dividend',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: muted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: dark,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () async {
+              final name = controller.text.trim();
+              if (name.isNotEmpty) {
+                final newSource = await ref.read(incomeSourcesProvider.notifier).addSource(name);
+                if (mounted) {
+                  setState(() {
+                    _selectedSourceId = newSource.id;
+                    _selectedSourceName = newSource.name;
+                  });
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+              }
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -932,14 +1017,6 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                 onTap: () {
                   Navigator.pop(ctx);
                   setState(() => _amountString = '0');
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.today_rounded, color: dark),
-                title: const Text('Set Date to Today', style: TextStyle(fontWeight: FontWeight.w700)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _selectedDate = DateTime.now());
                 },
               ),
             ],
@@ -997,14 +1074,16 @@ class _InputCard extends StatelessWidget {
 }
 
 class _AllocationRow extends StatelessWidget {
-  final IconData icon;
+  final String? rawIcon;
+  final IconData fallbackIcon;
   final String name;
   final String percentage;
   final String amount;
   final Color color;
 
   const _AllocationRow({
-    required this.icon,
+    this.rawIcon,
+    required this.fallbackIcon,
     required this.name,
     required this.percentage,
     required this.amount,
@@ -1022,7 +1101,14 @@ class _AllocationRow extends StatelessWidget {
             color: color.withValues(alpha: 0.23),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, size: 19, color: const Color(0xFF252923)),
+          alignment: Alignment.center,
+          child: CategoryIconHelper.buildWidget(
+            rawIcon: rawIcon,
+            categoryName: name,
+            fallbackIcon: fallbackIcon,
+            size: 19,
+            color: const Color(0xFF252923),
+          ),
         ),
         const SizedBox(width: 11),
         Expanded(

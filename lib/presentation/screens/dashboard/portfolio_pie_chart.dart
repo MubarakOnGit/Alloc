@@ -6,6 +6,7 @@ import '../../providers/dashboard_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../components/app_balance_display.dart';
 import '../categories/categories_detailed_screen.dart';
+import '../main_shell.dart';
 
 Color getCategoryColor(int index) {
   const colors = [
@@ -235,8 +236,7 @@ class _PortfolioBreakdownSectionState
                     size: 18,
                     color: isDark ? Colors.white54 : Colors.black54),
                 onPressed: () {
-                  Navigator.of(context)
-                      .push(CategoriesDetailedScreen.route());
+                  MainShell.switchToTab(context, 2);
                 },
               ),
             ],

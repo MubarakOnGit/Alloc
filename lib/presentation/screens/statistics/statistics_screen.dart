@@ -5,6 +5,7 @@ import '../../../core/services/balance_service.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/statistics_providers.dart';
 import '../../providers/transaction_providers.dart';
+import '../main_shell.dart';
 
 /// Redesigned Insights screen (also accessible as StatisticsScreen).
 class StatisticsScreen extends ConsumerStatefulWidget {
@@ -24,6 +25,86 @@ class StatisticsScreen extends ConsumerStatefulWidget {
 typedef InsightsScreen = StatisticsScreen;
 
 class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
+  static const Color ink = InsightsContent.ink;
+  static const Color muted = InsightsContent.muted;
+  static const Color border = InsightsContent.border;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: InsightsContent.canvas,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
+                child: const InsightsContent(showHeader: true),
+              ),
+            ),
+            if (!widget.isEmbeddedInShell) _bottomNav(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomNav() {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _navItem(Icons.home_rounded, 'Home', 0),
+              _navItem(Icons.receipt_long_rounded, 'Activity', 1),
+              _navItem(Icons.pie_chart_rounded, 'Buckets', 2),
+              _navItem(Icons.flag_rounded, 'Goals', 3),
+              _navItem(Icons.person_rounded, 'Profile', 4),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _navItem(IconData icon, String label, int index) {
+    return GestureDetector(
+      onTap: () => MainShell.switchToTab(context, index, onNavigateTo: widget.onNavigateTo),
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 21, color: muted),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+              color: muted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class InsightsContent extends ConsumerWidget {
+  final bool showHeader;
+
+  const InsightsContent({
+    super.key,
+    this.showHeader = false,
+  });
+
   static const Color ink = Color(0xFF151713);
   static const Color canvas = Color(0xFFF6F7F3);
   static const Color lime = Color(0xFFB9F36B);
@@ -70,7 +151,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final currentRange = ref.watch(timeRangeProvider);
     final statsAsync = ref.watch(statisticsProvider);
     final trendAsync = ref.watch(monthlyTrendProvider);
@@ -78,59 +159,52 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     final currencyCode = ref.watch(primaryCurrencyProvider).asData?.value ?? 'INR';
     final currencySymbol = _currencySymbol(currencyCode);
 
-    return Scaffold(
-      backgroundColor: canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: statsAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator(color: ink)),
-                error: (err, _) => Center(child: Text('Error loading insights: $err')),
-                data: (stats) {
-                  final trends = trendAsync.asData?.value ?? [];
-
-                  // Compute average transaction and count from history
-                  final expenseEntries = history.where((e) => e.type.index == 1).toList();
-                  final expenseCount = expenseEntries.length;
-                  final avgMinor = expenseCount > 0
-                      ? (stats.totalExpensesMinorUnits ~/ expenseCount)
-                      : 0;
-
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _header(context),
-                        const SizedBox(height: 29),
-                        _intro(),
-                        const SizedBox(height: 21),
-                        _periodSelector(currentRange),
-                        const SizedBox(height: 19),
-                        _overviewCard(stats, currencySymbol),
-                        const SizedBox(height: 26),
-                        _sectionTitle('Spending breakdown', 'By bucket'),
-                        const SizedBox(height: 15),
-                        _spendingCard(stats, currencySymbol),
-                        const SizedBox(height: 25),
-                        _sectionTitle('Monthly trend', 'Last 6 months'),
-                        const SizedBox(height: 15),
-                        _trendCard(trends),
-                        const SizedBox(height: 25),
-                        _sectionTitle('Spending highlights', _rangeTitle(currentRange)),
-                        const SizedBox(height: 14),
-                        _highlightCard(stats, avgMinor, expenseCount, currencySymbol),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (!widget.isEmbeddedInShell) _bottomNav(),
-          ],
-        ),
+    return statsAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: CircularProgressIndicator(color: ink)),
       ),
+      error: (err, _) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: Text('Error loading insights: $err')),
+      ),
+      data: (stats) {
+        final trends = trendAsync.asData?.value ?? [];
+
+        // Compute average transaction and count from history
+        final expenseEntries = history.where((e) => e.type.index == 1).toList();
+        final expenseCount = expenseEntries.length;
+        final avgMinor = expenseCount > 0
+            ? (stats.totalExpensesMinorUnits ~/ expenseCount)
+            : 0;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (showHeader) ...[
+              _header(context),
+              const SizedBox(height: 29),
+            ],
+            _intro(),
+            const SizedBox(height: 21),
+            _periodSelector(ref, currentRange),
+            const SizedBox(height: 19),
+            _overviewCard(stats, currencySymbol),
+            const SizedBox(height: 26),
+            _sectionTitle('Spending breakdown', 'By bucket'),
+            const SizedBox(height: 15),
+            _spendingCard(stats, currencySymbol),
+            const SizedBox(height: 25),
+            _sectionTitle('Monthly trend', 'Last 6 months'),
+            const SizedBox(height: 15),
+            _trendCard(trends),
+            const SizedBox(height: 25),
+            _sectionTitle('Spending highlights', _rangeTitle(currentRange)),
+            const SizedBox(height: 14),
+            _highlightCard(stats, avgMinor, expenseCount, currencySymbol),
+          ],
+        );
+      },
     );
   }
 
@@ -162,23 +236,21 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           ),
           const SizedBox(width: 10),
         ],
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: ink,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(Icons.grid_view_rounded, color: lime, size: 21),
-        ),
-        const SizedBox(width: 10),
         const Text(
           'alloc',
           style: TextStyle(
             color: ink,
-            fontSize: 23,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1.2,
+            fontSize: 29,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -1.7,
+          ),
+        ),
+        const Text(
+          '.',
+          style: TextStyle(
+            color: Color(0xFF79B93B),
+            fontSize: 29,
+            fontWeight: FontWeight.w900,
           ),
         ),
         const Spacer(),
@@ -216,7 +288,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     );
   }
 
-  Widget _periodSelector(TimeRange current) {
+  Widget _periodSelector(WidgetRef ref, TimeRange current) {
     final periods = [
       ('This week', TimeRange.thisWeek),
       ('This month', TimeRange.thisMonth),
@@ -651,7 +723,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           ),
           const SizedBox(height: 16),
           _highlightRow(
-            Icons.savings_outlined,
+            Icons.account_balance_wallet_outlined,
             'Income not spent',
             'Remaining in buckets',
             _formatAmount(unspentMinor, currencySymbol),
@@ -727,48 +799,6 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           ),
           child: Icon(icon, color: ink, size: 19),
         ),
-      ),
-    );
-  }
-
-  Widget _bottomNav() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: border)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _navItem(Icons.home_rounded, 'Home', 0),
-          _navItem(Icons.receipt_long_rounded, 'Activity', 1),
-          _navItem(Icons.pie_chart_rounded, 'Buckets', 2),
-          _navItem(Icons.flag_rounded, 'Goals', 3),
-          _navItem(Icons.person_rounded, 'Profile', 4),
-        ],
-      ),
-    );
-  }
-
-  Widget _navItem(IconData icon, String label, int index) {
-    return GestureDetector(
-      onTap: widget.onNavigateTo != null ? () => widget.onNavigateTo!(index) : null,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 21, color: muted),
-          const SizedBox(height: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w500,
-              color: muted,
-            ),
-          ),
-        ],
       ),
     );
   }

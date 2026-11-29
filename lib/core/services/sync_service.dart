@@ -53,26 +53,72 @@ class SyncService {
     }
 
     _isSyncing = true;
+
+    try {
+      return await _performSync(user).timeout(
+        const Duration(seconds: 25),
+        onTimeout: () {
+          return const SyncResult(
+            success: false,
+            errorMessage:
+                'Connection timed out. Your changes are saved locally and will sync once reconnected.',
+          );
+        },
+      );
+    } catch (e, st) {
+      debugPrint('SyncService error: $e\n$st');
+      return SyncResult(
+        success: false,
+        errorMessage: _formatSyncError(e),
+      );
+    } finally {
+      _isSyncing = false;
+    }
+  }
+
+  Future<SyncResult> _performSync(User user) async {
     int uploaded = 0;
     int downloaded = 0;
 
-    try {
-      // 1. Retrieve last sync timestamp from local settings
-      final lastSyncSetting = await (db.select(db.appSettings)
-            ..where((s) => s.key.equals('supabase_last_synced_at')))
-          .getSingleOrNull();
+    // 1. Retrieve last sync timestamp from local settings
+    final lastSyncSetting = await (db.select(db.appSettings)
+          ..where((s) => s.key.equals('supabase_last_synced_at')))
+        .getSingleOrNull();
 
-      DateTime? lastSyncTime;
-      if (lastSyncSetting != null && lastSyncSetting.value.isNotEmpty) {
-        lastSyncTime = DateTime.tryParse(lastSyncSetting.value);
+    DateTime? lastSyncTime;
+    if (lastSyncSetting != null && lastSyncSetting.value.isNotEmpty) {
+      lastSyncTime = DateTime.tryParse(lastSyncSetting.value);
+    }
+
+    final syncStartTime = DateTime.now().toUtc();
+
+    // Check if this is the first sync on this device for this login session.
+    bool skipLocalPush = false;
+    if (lastSyncTime == null) {
+      try {
+        final remoteExistingAccounts = await supabase
+            .from('accounts')
+            .select('id')
+            .eq('user_id', user.id)
+            .limit(1);
+
+        final cloudHasData = (remoteExistingAccounts as List).isNotEmpty;
+        if (cloudHasData) {
+          // CLOUD IS SOURCE OF TRUTH:
+          // The user logged into an existing account that already has cloud data.
+          // Wipe local temporary/starter data so it does not collide or duplicate.
+          await db.wipeAllData();
+          skipLocalPush = true;
+        }
+      } catch (e) {
+        debugPrint('SyncService: Error checking existing remote data: $e');
       }
+    }
 
-      final syncStartTime = DateTime.now().toUtc();
-
-      // ─── STEP 1: PUSH LOCAL MUTATIONS TO SUPABASE ─────────────────────────
-      // We push in topological foreign-key order:
-      // Accounts -> Categories -> AllocationConfigs -> AllocationRules -> Goals -> Transactions -> LedgerEntries -> Settings
-
+    // ─── STEP 1: PUSH LOCAL MUTATIONS TO SUPABASE ─────────────────────────
+    // We push in topological foreign-key order:
+    // Accounts -> Categories -> AllocationConfigs -> AllocationRules -> Goals -> Transactions -> LedgerEntries -> Settings
+    if (!skipLocalPush) {
       // Accounts
       final localAccounts = await db.select(db.accounts).get();
       final accountsToPush = lastSyncTime == null
@@ -230,171 +276,221 @@ class SyncService {
       if (settingsToPush.isNotEmpty) {
         await supabase.from('app_settings').upsert(settingsToPush);
       }
-
-      // ─── STEP 2: PULL REMOTE MUTATIONS FROM SUPABASE ───────────────────────
-      // Accounts
-      var accountsQuery = supabase.from('accounts').select();
-      if (lastSyncTime != null) {
-        accountsQuery = accountsQuery.gt('updated_at', lastSyncTime.toIso8601String());
-      }
-      final remoteAccounts = await accountsQuery;
-      for (final raw in (remoteAccounts as List)) {
-        await db.into(db.accounts).insertOnConflictUpdate(AccountsCompanion(
-          id: Value(raw['id'] as String),
-          type: Value(AccountType.values[raw['type'] as int]),
-          name: Value(raw['name'] as String),
-          createdAt: Value(DateTime.parse(raw['created_at'] as String)),
-          updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
-        ));
-        downloaded++;
-      }
-
-      // Categories
-      var categoriesQuery = supabase.from('categories').select();
-      if (lastSyncTime != null) {
-        categoriesQuery = categoriesQuery.gt('updated_at', lastSyncTime.toIso8601String());
-      }
-      final remoteCategories = await categoriesQuery;
-      for (final raw in (remoteCategories as List)) {
-        await db.into(db.categories).insertOnConflictUpdate(CategoriesCompanion(
-          id: Value(raw['id'] as String),
-          accountId: Value(raw['account_id'] as String?),
-          parentId: Value(raw['parent_id'] as String?),
-          name: Value(raw['name'] as String),
-          createdAt: Value(DateTime.parse(raw['created_at'] as String)),
-          updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
-        ));
-        downloaded++;
-      }
-
-      // Allocation Configs
-      var configsQuery = supabase.from('allocation_configs').select();
-      if (lastSyncTime != null) {
-        configsQuery = configsQuery.gt('updated_at', lastSyncTime.toIso8601String());
-      }
-      final remoteConfigs = await configsQuery;
-      for (final raw in (remoteConfigs as List)) {
-        await db.into(db.allocationConfigs).insertOnConflictUpdate(AllocationConfigsCompanion(
-          id: Value(raw['id'] as String),
-          parentCategoryId: Value(raw['parent_category_id'] as String?),
-          name: Value(raw['name'] as String),
-          createdAt: Value(DateTime.parse(raw['created_at'] as String)),
-          updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
-        ));
-        downloaded++;
-      }
-
-      // Allocation Rules
-      var rulesQuery = supabase.from('allocation_rules').select();
-      if (lastSyncTime != null) {
-        rulesQuery = rulesQuery.gt('updated_at', lastSyncTime.toIso8601String());
-      }
-      final remoteRules = await rulesQuery;
-      for (final raw in (remoteRules as List)) {
-        await db.into(db.allocationRules).insertOnConflictUpdate(AllocationRulesCompanion(
-          id: Value(raw['id'] as String),
-          configId: Value(raw['config_id'] as String),
-          categoryId: Value(raw['category_id'] as String),
-          percentageBasisPoints: Value(raw['percentage_basis_points'] as int),
-          sortOrder: Value(raw['sort_order'] as int),
-          createdAt: Value(DateTime.parse(raw['created_at'] as String)),
-          updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
-        ));
-        downloaded++;
-      }
-
-      // Goals
-      var goalsQuery = supabase.from('goals').select();
-      if (lastSyncTime != null) {
-        goalsQuery = goalsQuery.gt('updated_at', lastSyncTime.toIso8601String());
-      }
-      final remoteGoals = await goalsQuery;
-      for (final raw in (remoteGoals as List)) {
-        await db.into(db.goals).insertOnConflictUpdate(GoalsCompanion(
-          id: Value(raw['id'] as String),
-          accountId: Value(raw['account_id'] as String),
-          name: Value(raw['name'] as String),
-          allocationBasisPoints: Value(raw['allocation_basis_points'] as int),
-          targetAmountMinorUnits: Value(raw['target_amount_minor_units'] as int),
-          deadline: Value(raw['deadline'] != null ? DateTime.parse(raw['deadline'] as String) : null),
-          createdAt: Value(DateTime.parse(raw['created_at'] as String)),
-          updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
-        ));
-        downloaded++;
-      }
-
-      // Transactions
-      var txQuery = supabase.from('transactions').select();
-      if (lastSyncTime != null) {
-        txQuery = txQuery.gt('updated_at', lastSyncTime.toIso8601String());
-      }
-      final remoteTransactions = await txQuery;
-      for (final raw in (remoteTransactions as List)) {
-        await db.into(db.transactions).insertOnConflictUpdate(TransactionsCompanion(
-          id: Value(raw['id'] as String),
-          type: Value(TransactionType.values[raw['type'] as int]),
-          amountMinorUnits: Value(raw['amount_minor_units'] as int),
-          date: Value(DateTime.parse(raw['date'] as String)),
-          title: Value(raw['title'] as String?),
-          createdAt: Value(DateTime.parse(raw['created_at'] as String)),
-          updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
-        ));
-        downloaded++;
-      }
-
-      // Ledger Entries
-      var leQuery = supabase.from('ledger_entries').select();
-      if (lastSyncTime != null) {
-        leQuery = leQuery.gt('updated_at', lastSyncTime.toIso8601String());
-      }
-      final remoteEntries = await leQuery;
-      for (final raw in (remoteEntries as List)) {
-        await db.into(db.ledgerEntries).insertOnConflictUpdate(LedgerEntriesCompanion(
-          id: Value(raw['id'] as String),
-          transactionId: Value(raw['transaction_id'] as String),
-          accountId: Value(raw['account_id'] as String),
-          amountMinorUnits: Value(raw['amount_minor_units'] as int),
-          createdAt: Value(DateTime.parse(raw['created_at'] as String)),
-        ));
-        downloaded++;
-      }
-
-      // App Settings
-      var settingsQuery = supabase.from('app_settings').select();
-      if (lastSyncTime != null) {
-        settingsQuery = settingsQuery.gt('updated_at', lastSyncTime.toIso8601String());
-      }
-      final remoteSettings = await settingsQuery;
-      for (final raw in (remoteSettings as List)) {
-        final key = raw['key'] as String;
-        if (key != 'supabase_last_synced_at') {
-          await db.into(db.appSettings).insertOnConflictUpdate(AppSettingEntity(
-            key: key,
-            value: raw['value'] as String,
-          ));
-        }
-      }
-
-      // ─── STEP 3: UPDATE LAST SYNC TIMESTAMP ───────────────────────────────
-      _lastSyncedAt = syncStartTime;
-      await db.into(db.appSettings).insertOnConflictUpdate(AppSettingEntity(
-        key: 'supabase_last_synced_at',
-        value: syncStartTime.toIso8601String(),
-      ));
-
-      return SyncResult(
-        success: true,
-        uploadedCount: uploaded,
-        downloadedCount: downloaded,
-      );
-    } catch (e, st) {
-      debugPrint('SyncService error: $e\n$st');
-      return SyncResult(
-        success: false,
-        errorMessage: e.toString(),
-      );
-    } finally {
-      _isSyncing = false;
     }
+
+    // ─── STEP 2: PULL REMOTE MUTATIONS FROM SUPABASE ───────────────────────
+    // Accounts
+    var accountsQuery = supabase.from('accounts').select();
+    if (lastSyncTime != null) {
+      accountsQuery = accountsQuery.gt('updated_at', lastSyncTime.toIso8601String());
+    }
+    final remoteAccounts = await accountsQuery.limit(10000);
+
+    // Categories
+    var categoriesQuery = supabase.from('categories').select();
+    if (lastSyncTime != null) {
+      categoriesQuery = categoriesQuery.gt('updated_at', lastSyncTime.toIso8601String());
+    }
+    final remoteCategories = await categoriesQuery.limit(10000);
+
+    // Allocation Configs
+    var configsQuery = supabase.from('allocation_configs').select();
+    if (lastSyncTime != null) {
+      configsQuery = configsQuery.gt('updated_at', lastSyncTime.toIso8601String());
+    }
+    final remoteConfigs = await configsQuery.limit(10000);
+
+    // Allocation Rules
+    var rulesQuery = supabase.from('allocation_rules').select();
+    if (lastSyncTime != null) {
+      rulesQuery = rulesQuery.gt('updated_at', lastSyncTime.toIso8601String());
+    }
+    final remoteRules = await rulesQuery.limit(10000);
+
+    // Goals
+    var goalsQuery = supabase.from('goals').select();
+    if (lastSyncTime != null) {
+      goalsQuery = goalsQuery.gt('updated_at', lastSyncTime.toIso8601String());
+    }
+    final remoteGoals = await goalsQuery.limit(10000);
+
+    // Transactions
+    var txQuery = supabase.from('transactions').select();
+    if (lastSyncTime != null) {
+      txQuery = txQuery.gt('updated_at', lastSyncTime.toIso8601String());
+    }
+    final remoteTransactions = await txQuery.limit(10000);
+
+    // Ledger Entries
+    var leQuery = supabase.from('ledger_entries').select();
+    if (lastSyncTime != null) {
+      leQuery = leQuery.gt('updated_at', lastSyncTime.toIso8601String());
+    }
+    final remoteEntries = await leQuery.limit(10000);
+
+    // App Settings
+    var settingsQuery = supabase.from('app_settings').select();
+    if (lastSyncTime != null) {
+      settingsQuery = settingsQuery.gt('updated_at', lastSyncTime.toIso8601String());
+    }
+    final remoteSettings = await settingsQuery.limit(10000);
+
+    // ─── SAFE LOCAL INSERTION (PRAGMA foreign_keys = OFF) ─────────────────
+    // Protect against arbitrary arrival order and circular foreign key constraints
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+    try {
+      await db.transaction(() async {
+        for (final raw in (remoteAccounts as List)) {
+          await db.into(db.accounts).insertOnConflictUpdate(AccountsCompanion(
+            id: Value(raw['id'] as String),
+            type: Value(AccountType.values[raw['type'] as int]),
+            name: Value(raw['name'] as String),
+            createdAt: Value(DateTime.parse(raw['created_at'] as String)),
+            updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
+          ));
+          downloaded++;
+        }
+
+        for (final raw in (remoteCategories as List)) {
+          await db.into(db.categories).insertOnConflictUpdate(CategoriesCompanion(
+            id: Value(raw['id'] as String),
+            accountId: Value(raw['account_id'] as String?),
+            parentId: Value(raw['parent_id'] as String?),
+            name: Value(raw['name'] as String),
+            createdAt: Value(DateTime.parse(raw['created_at'] as String)),
+            updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
+          ));
+          downloaded++;
+        }
+
+        for (final raw in (remoteConfigs as List)) {
+          await db.into(db.allocationConfigs).insertOnConflictUpdate(AllocationConfigsCompanion(
+            id: Value(raw['id'] as String),
+            parentCategoryId: Value(raw['parent_category_id'] as String?),
+            name: Value(raw['name'] as String),
+            createdAt: Value(DateTime.parse(raw['created_at'] as String)),
+            updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
+          ));
+          downloaded++;
+        }
+
+        for (final raw in (remoteRules as List)) {
+          await db.into(db.allocationRules).insertOnConflictUpdate(AllocationRulesCompanion(
+            id: Value(raw['id'] as String),
+            configId: Value(raw['config_id'] as String),
+            categoryId: Value(raw['category_id'] as String),
+            percentageBasisPoints: Value(raw['percentage_basis_points'] as int),
+            sortOrder: Value(raw['sort_order'] as int),
+            createdAt: Value(DateTime.parse(raw['created_at'] as String)),
+            updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
+          ));
+          downloaded++;
+        }
+
+        for (final raw in (remoteGoals as List)) {
+          await db.into(db.goals).insertOnConflictUpdate(GoalsCompanion(
+            id: Value(raw['id'] as String),
+            accountId: Value(raw['account_id'] as String),
+            name: Value(raw['name'] as String),
+            allocationBasisPoints: Value(raw['allocation_basis_points'] as int),
+            targetAmountMinorUnits: Value(raw['target_amount_minor_units'] as int),
+            deadline: Value(raw['deadline'] != null ? DateTime.parse(raw['deadline'] as String) : null),
+            createdAt: Value(DateTime.parse(raw['created_at'] as String)),
+            updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
+          ));
+          downloaded++;
+        }
+
+        for (final raw in (remoteTransactions as List)) {
+          await db.into(db.transactions).insertOnConflictUpdate(TransactionsCompanion(
+            id: Value(raw['id'] as String),
+            type: Value(TransactionType.values[raw['type'] as int]),
+            amountMinorUnits: Value(raw['amount_minor_units'] as int),
+            date: Value(DateTime.parse(raw['date'] as String)),
+            title: Value(raw['title'] as String?),
+            createdAt: Value(DateTime.parse(raw['created_at'] as String)),
+            updatedAt: Value(DateTime.parse(raw['updated_at'] as String)),
+          ));
+          downloaded++;
+        }
+
+        for (final raw in (remoteEntries as List)) {
+          await db.into(db.ledgerEntries).insertOnConflictUpdate(LedgerEntriesCompanion(
+            id: Value(raw['id'] as String),
+            transactionId: Value(raw['transaction_id'] as String),
+            accountId: Value(raw['account_id'] as String),
+            amountMinorUnits: Value(raw['amount_minor_units'] as int),
+            createdAt: Value(DateTime.parse(raw['created_at'] as String)),
+          ));
+          downloaded++;
+        }
+
+        for (final raw in (remoteSettings as List)) {
+          final key = raw['key'] as String;
+          if (key != 'supabase_last_synced_at') {
+            await db.into(db.appSettings).insertOnConflictUpdate(AppSettingEntity(
+              key: key,
+              value: raw['value'] as String,
+            ));
+          }
+        }
+      });
+    } finally {
+      await db.customStatement('PRAGMA foreign_keys = ON');
+    }
+
+    // ─── STEP 3: UPDATE LAST SYNC TIMESTAMP ───────────────────────────────
+    if (skipLocalPush && downloaded > 0) {
+      await db.into(db.appSettings).insertOnConflictUpdate(const AppSettingEntity(
+        key: 'is_onboarding_complete',
+        value: 'true',
+      ));
+    }
+
+    _lastSyncedAt = syncStartTime;
+    await db.into(db.appSettings).insertOnConflictUpdate(AppSettingEntity(
+      key: 'supabase_last_synced_at',
+      value: syncStartTime.toIso8601String(),
+    ));
+
+    return SyncResult(
+      success: true,
+      uploadedCount: uploaded,
+      downloadedCount: downloaded,
+    );
+  }
+
+  Future<void> wipeCloudData() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+
+    // Delete in reverse dependency order
+    await supabase.from('ledger_entries').delete().eq('user_id', user.id);
+    await supabase.from('transactions').delete().eq('user_id', user.id);
+    await supabase.from('goals').delete().eq('user_id', user.id);
+    await supabase.from('allocation_rules').delete().eq('user_id', user.id);
+    await supabase.from('allocation_configs').delete().eq('user_id', user.id);
+    await supabase.from('categories').delete().eq('user_id', user.id);
+    await supabase.from('accounts').delete().eq('user_id', user.id);
+    await supabase.from('app_settings').delete().eq('user_id', user.id);
+
+    _lastSyncedAt = null;
+  }
+
+  String _formatSyncError(Object e) {
+    final msg = e.toString().toLowerCase();
+    if (e is TimeoutException || msg.contains('timed out') || msg.contains('timeout')) {
+      return 'Connection timed out. Offline changes are saved locally and will sync once reconnected.';
+    }
+    if (msg.contains('socketexception') ||
+        msg.contains('failed host lookup') ||
+        msg.contains('network is unreachable') ||
+        msg.contains('connection refused') ||
+        msg.contains('connection reset') ||
+        msg.contains('clientexception') ||
+        msg.contains('handshakeexception')) {
+      return 'Device is offline. Changes are saved locally and will sync automatically when back online.';
+    }
+    return e.toString();
   }
 }

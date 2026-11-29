@@ -466,7 +466,7 @@ class _OnboardingIntroScreenState extends ConsumerState<OnboardingIntroScreen> {
         'name': 'Savings',
         'percent': '40%',
         'description': 'Future plans and financial growth',
-        'icon': Icons.savings_rounded,
+        'icon': Icons.account_balance_wallet_rounded,
         'color': const Color(0xFF9CC9F5),
       },
       {

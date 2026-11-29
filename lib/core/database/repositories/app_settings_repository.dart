@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import '../database.dart';
 import '../tables/app_settings.dart';
 
@@ -51,6 +52,24 @@ class AppSettingsRepository {
       throw ArgumentError('Category ID must not be empty');
     }
     await _set(AppSettingsKeys.goalsCategoryId, categoryId.trim());
+  }
+
+  Future<String?> getCategoryIcon(String categoryId) async {
+    final row = await _get('cat_icon_$categoryId');
+    return row?.value;
+  }
+
+  Future<void> setCategoryIcon(String categoryId, String iconValue) async {
+    await _set('cat_icon_$categoryId', iconValue);
+  }
+
+  Future<Map<String, String>> getAllCategoryIcons() async {
+    final rows = await (db.select(db.appSettings)..where((s) => s.key.like('cat_icon_%'))).get();
+    final map = <String, String>{};
+    for (final r in rows) {
+      map[r.key.replaceFirst('cat_icon_', '')] = r.value;
+    }
+    return map;
   }
 
   Future<AppSettingEntity?> _get(String key) async {

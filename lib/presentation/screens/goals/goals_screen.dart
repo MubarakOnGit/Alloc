@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/services/goal_service.dart';
 import '../../providers/goal_providers.dart';
 import '../../providers/settings_providers.dart';
+import '../main_shell.dart';
 import 'goal_detail_screen.dart';
 import 'goal_editor_sheet.dart';
 import 'unallocated_distribution_sheet.dart';
@@ -137,7 +138,7 @@ class GoalsScreen extends ConsumerWidget {
                 },
               ),
             ),
-            if (!isEmbeddedInShell) _bottomNav(),
+            if (!isEmbeddedInShell) _bottomNav(context),
           ],
         ),
       ),
@@ -147,31 +148,22 @@ class GoalsScreen extends ConsumerWidget {
   Widget _header(BuildContext context, WidgetRef ref, int unallocatedBalance, List<GoalProgress> goals) {
     return Row(
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: ink,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(Icons.grid_view_rounded, color: lime, size: 21),
-        ),
-        const SizedBox(width: 10),
         const Text(
           'alloc',
           style: TextStyle(
-            fontSize: 23,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1.2,
+            fontSize: 29,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -1.7,
             color: ink,
           ),
         ),
-        const Spacer(),
-        _iconButton(
-          Icons.more_horiz_rounded,
-          onTap: () {
-            _showOptionsSheet(context, unallocatedBalance, goals);
-          },
+        const Text(
+          '.',
+          style: TextStyle(
+            color: Color(0xFF79B93B),
+            fontSize: 29,
+            fontWeight: FontWeight.w900,
+          ),
         ),
       ],
     );
@@ -207,7 +199,7 @@ class GoalsScreen extends ConsumerWidget {
                 ),
                 if (unallocatedBalance > 0 && goals.isNotEmpty)
                   ListTile(
-                    leading: const Icon(Icons.savings_rounded, color: Color(0xFF547A36)),
+                    leading: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF547A36)),
                     title: const Text('Distribute Goal Reserve', style: TextStyle(fontWeight: FontWeight.w700)),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -591,7 +583,7 @@ class GoalsScreen extends ConsumerWidget {
                 color: Colors.white.withOpacity(0.8),
                 borderRadius: BorderRadius.circular(15),
               ),
-              child: const Icon(Icons.savings_outlined, color: Color(0xFF547A36), size: 23),
+              child: const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF547A36), size: 23),
             ),
             const SizedBox(width: 13),
             const Expanded(
@@ -729,7 +721,7 @@ class GoalsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _bottomNav() {
+  Widget _bottomNav(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
       decoration: const BoxDecoration(
@@ -739,19 +731,19 @@ class GoalsScreen extends ConsumerWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _navItem(Icons.home_rounded, 'Home', 0),
-          _navItem(Icons.receipt_long_rounded, 'Activity', 1),
-          _navItem(Icons.pie_chart_rounded, 'Buckets', 2),
-          _navItem(Icons.flag_rounded, 'Goals', 3, active: true),
-          _navItem(Icons.person_rounded, 'Profile', 4),
+          _navItem(context, Icons.home_rounded, 'Home', 0),
+          _navItem(context, Icons.receipt_long_rounded, 'Activity', 1),
+          _navItem(context, Icons.pie_chart_rounded, 'Buckets', 2),
+          _navItem(context, Icons.flag_rounded, 'Goals', 3, active: true),
+          _navItem(context, Icons.person_rounded, 'Profile', 4),
         ],
       ),
     );
   }
 
-  Widget _navItem(IconData icon, String label, int index, {bool active = false}) {
+  Widget _navItem(BuildContext context, IconData icon, String label, int index, {bool active = false}) {
     return GestureDetector(
-      onTap: onNavigateTo != null ? () => onNavigateTo!(index) : null,
+      onTap: () => MainShell.switchToTab(context, index, onNavigateTo: onNavigateTo),
       behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisSize: MainAxisSize.min,

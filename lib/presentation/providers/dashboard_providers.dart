@@ -1,4 +1,7 @@
+import 'dart:async';
+import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/database/database.dart';
 import '../../core/services/transaction_service.dart';
 import 'service_providers.dart';
 import 'transaction_providers.dart';
@@ -107,11 +110,39 @@ final allocationBreakdownProvider =
         ..where((r) => r.configId.equals(rootConfig.id)))
       .get();
 
+  var effectiveRules = rules;
+  final totalBasis = rules.fold(0, (sum, r) => sum + r.percentageBasisPoints);
+  if (totalBasis != 10000 && rules.isNotEmpty) {
+    // Auto-heal: adjust difference into first rule so total is always strictly 100% (10,000 bp)
+    final diff = 10000 - totalBasis;
+    final healRule = rules.first;
+    unawaited((db.update(db.allocationRules)..where((r) => r.id.equals(healRule.id))).write(
+      AllocationRulesCompanion(
+        percentageBasisPoints: Value(healRule.percentageBasisPoints + diff),
+        updatedAt: Value(DateTime.now()),
+      ),
+    ));
+    effectiveRules = rules.map((r) {
+      if (r.id == healRule.id) {
+        return AllocationRuleEntity(
+          id: r.id,
+          configId: r.configId,
+          categoryId: r.categoryId,
+          percentageBasisPoints: r.percentageBasisPoints + diff,
+          sortOrder: r.sortOrder,
+          createdAt: r.createdAt,
+          updatedAt: DateTime.now(),
+        );
+      }
+      return r;
+    }).toList();
+  }
+
   // Fetch category names
   final allCategories = await db.select(db.categories).get();
   final nameMap = {for (final c in allCategories) c.id: c.name};
 
-  return rules
+  return effectiveRules
       .where((r) => r.percentageBasisPoints > 0)
       .map((r) => AllocationSlice(
             categoryId: r.categoryId,
@@ -123,9 +154,28 @@ final allocationBreakdownProvider =
 
 /// Map of categoryId -> spent amount in minor units this month.
 final categorySpendingMapProvider = FutureProvider<Map<String, int>>((ref) async {
+  // Watch transaction history stream so this provider auto-updates on ANY transaction change
+  ref.watch(transactionHistoryProvider);
   final balanceService = ref.watch(balanceServiceProvider);
+  final db = ref.watch(databaseProvider);
+
   final now = DateTime.now();
   final startOfMonth = DateTime(now.year, now.month, 1);
   final spendings = await balanceService.getExpenseByCategory(start: startOfMonth);
-  return {for (final s in spendings) s.categoryId: s.totalAmountMinorUnits};
+  final categories = await db.select(db.categories).get();
+
+  final directSpending = {for (final s in spendings) s.categoryId: s.totalAmountMinorUnits};
+  final resultMap = Map<String, int>.from(directSpending);
+
+  // Roll up child category spending to parent categories
+  for (final cat in categories) {
+    if (cat.parentId != null) {
+      final childSpent = directSpending[cat.id] ?? 0;
+      if (childSpent > 0) {
+        resultMap[cat.parentId!] = (resultMap[cat.parentId!] ?? 0) + childSpent;
+      }
+    }
+  }
+
+  return resultMap;
 });

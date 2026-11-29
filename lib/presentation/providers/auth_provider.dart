@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'database_provider.dart';
 
 final supabaseClientProvider = Provider<SupabaseClient>((ref) {
   return Supabase.instance.client;
@@ -178,6 +179,11 @@ class AuthController extends Notifier<AsyncValue<void>> {
     try {
       final supabase = ref.read(supabaseClientProvider);
       await supabase.auth.signOut();
+
+      // Clear local database on sign out to prevent cross-account data leakage
+      final db = ref.read(databaseProvider);
+      await db.wipeAllData();
+
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/domain/money.dart';
 import '../../../../core/domain/transaction.dart';
 import '../../../components/app_numpad.dart';
+import '../../../components/category_icon_picker.dart';
 import '../../../providers/balance_providers.dart';
 import '../../../providers/category_providers.dart';
 import '../../../providers/financial_controller.dart';
@@ -30,26 +32,29 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   static const Color muted = Color(0xFF858982);
   static const Color bg = Color(0xFFF6F7F4);
 
+  String _amountString = '0';
   late final TextEditingController _amountController;
-  late final TextEditingController _noteController;
   String? _sourceAccountId;
   String? _destinationAccountId;
-  DateTime _selectedDate = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    _amountController = TextEditingController(text: '');
-    _noteController = TextEditingController(text: '');
+    _amountController = TextEditingController(text: '0');
     _sourceAccountId = widget.initialSourceAccountId;
     _destinationAccountId = widget.initialDestinationAccountId;
-    _amountController.addListener(() => setState(() {}));
+    _amountController.addListener(() {
+      if (_amountString != _amountController.text) {
+        setState(() {
+          _amountString = _amountController.text.isEmpty ? '0' : _amountController.text;
+        });
+      }
+    });
   }
 
   @override
   void dispose() {
     _amountController.dispose();
-    _noteController.dispose();
     super.dispose();
   }
 
@@ -68,58 +73,123 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     return Money((major * 100) + minor);
   }
 
-  void _onDigitTap(String digit) {
-    var text = _amountController.text;
-    if (text == '0') {
-      text = digit;
-    } else {
-      if (text.contains('.')) {
-        final parts = text.split('.');
-        if (parts[1].length >= 2) return;
-      }
-      if (text.length > 9) return;
-      text += digit;
+  String _formatAmountDisplay() {
+    if (_amountString.contains('.')) {
+      final parts = _amountString.split('.');
+      final intPart = int.tryParse(parts[0]) ?? 0;
+      final formattedInt = NumberFormat('#,###').format(intPart);
+      return '$formattedInt.${parts[1]}';
     }
-    _amountController.text = text;
+    final intVal = int.tryParse(_amountString) ?? 0;
+    return NumberFormat('#,###').format(intVal);
   }
 
-  void _onDecimalTap() {
-    var text = _amountController.text;
-    if (!text.contains('.')) {
-      if (text.isEmpty) text = '0';
-      _amountController.text = '$text.';
-    }
-  }
-
-  void _onBackspaceTap() {
-    var text = _amountController.text;
-    if (text.isNotEmpty) {
-      _amountController.text = text.substring(0, text.length - 1);
-    }
-  }
-
-  void _onBackspaceLongPress() {
-    _amountController.clear();
-  }
-
-  void _showNumpadModal() {
+  void _showAmountEditorSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 16, bottom: 8),
-            child: AppNumpad(
-              onDigitTap: _onDigitTap,
-              onDecimalTap: _onDecimalTap,
-              onBackspaceTap: _onBackspaceTap,
-              onBackspaceLongPress: _onBackspaceLongPress,
-            ),
-          ),
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 34),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Enter Transfer Amount',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: dark),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    '₹ ${_formatAmountDisplay()}',
+                    style: const TextStyle(
+                      fontSize: 38,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -1,
+                      color: dark,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  AppNumpad(
+                    textColor: dark,
+                    buttonColor: const Color(0xFFF2F4EF),
+                    buttonBorderColor: const Color(0xFFE2E5DC),
+                    onDigitTap: (digit) {
+                      setModalState(() {
+                        if (_amountString == '0') {
+                          _amountString = digit;
+                        } else {
+                          if (_amountString.contains('.')) {
+                            final parts = _amountString.split('.');
+                            if (parts[1].length >= 2) return;
+                          }
+                          if (_amountString.length > 9) return;
+                          _amountString += digit;
+                        }
+                        _amountController.text = _amountString;
+                      });
+                      setState(() {});
+                    },
+                    onDecimalTap: () {
+                      setModalState(() {
+                        if (!_amountString.contains('.')) {
+                          _amountString += '.';
+                          _amountController.text = _amountString;
+                        }
+                      });
+                      setState(() {});
+                    },
+                    onBackspaceTap: () {
+                      setModalState(() {
+                        if (_amountString.length > 1) {
+                          _amountString = _amountString.substring(0, _amountString.length - 1);
+                        } else {
+                          _amountString = '0';
+                        }
+                        _amountController.text = _amountString;
+                      });
+                      setState(() {});
+                    },
+                    onBackspaceLongPress: () {
+                      setModalState(() {
+                        _amountString = '0';
+                        _amountController.text = '0';
+                      });
+                      setState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: dark,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Done', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
@@ -131,39 +201,6 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
       _sourceAccountId = _destinationAccountId;
       _destinationAccountId = temp;
     });
-  }
-
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: dark,
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: dark,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (picked != null) {
-      setState(() => _selectedDate = picked);
-    }
-  }
-
-  String _formatDate(DateTime date) {
-    const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
   String _currencySymbol(String code) {
@@ -197,31 +234,11 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   }
 
   Color _getCategoryColor(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('neces') || lower.contains('need') || lower.contains('home')) {
-      return const Color(0xFFB9F36B);
-    } else if (lower.contains('save') || lower.contains('invest')) {
-      return const Color(0xFF9DC5FF);
-    } else if (lower.contains('pers') || lower.contains('want') || lower.contains('fun')) {
-      return const Color(0xFFFFB37C);
-    } else if (lower.contains('goal')) {
-      return const Color(0xFFE2C4FF);
-    }
-    return const Color(0xFFD4D8D0);
+    return CategoryIconHelper.getCategoryColor(name);
   }
 
   IconData _getCategoryIcon(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('neces') || lower.contains('home') || lower.contains('rent')) {
-      return Icons.home_rounded;
-    } else if (lower.contains('save') || lower.contains('invest')) {
-      return Icons.savings_rounded;
-    } else if (lower.contains('pers') || lower.contains('want')) {
-      return Icons.person_rounded;
-    } else if (lower.contains('goal')) {
-      return Icons.flag_rounded;
-    }
-    return Icons.account_balance_wallet_rounded;
+    return CategoryIconHelper.getFallbackIcon(name);
   }
 
   void _submit() async {
@@ -230,22 +247,13 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     if (_sourceAccountId == _destinationAccountId) return;
 
     final now = DateTime.now();
-    final txDate = DateTime(
-      _selectedDate.year,
-      _selectedDate.month,
-      _selectedDate.day,
-      now.hour,
-      now.minute,
-      now.second,
-    );
 
-    final note = _noteController.text.trim();
     final tx = FinancialTransaction(
       id: const Uuid().v4(),
       amount: amount,
-      date: txDate,
+      date: now,
       type: TransactionType.transfer,
-      title: note.isNotEmpty ? note : 'Transfer',
+      title: 'Transfer',
       createdAt: now,
       updatedAt: now,
     );
@@ -339,10 +347,6 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                       _transferAmount(currencySymbol),
                       const SizedBox(height: 26),
                       _transferRoute(accounts, sourceAccount, destAccount, sourceBalance, destBalance, currencySymbol),
-                      const SizedBox(height: 24),
-                      _dateField(),
-                      const SizedBox(height: 14),
-                      _noteField(),
                       const SizedBox(height: 25),
                       _balancePreview(sourceAccount, destAccount, sourceBalance, destBalance, amount.minorUnits, currencySymbol, hasSufficientBalance),
                       const SizedBox(height: 18),
@@ -457,109 +461,80 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   }
 
   Widget _transferAmount(String currencySymbol) {
-    final amountText = _amountController.text.trim();
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(21),
-      decoration: BoxDecoration(
-        color: dark,
-        borderRadius: BorderRadius.circular(25),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'TRANSFER AMOUNT',
-                style: TextStyle(
-                  color: Color(0xFFB6B9B2),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
-                ),
+    return GestureDetector(
+      onTap: () => _showAmountEditorSheet(context),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(21),
+        decoration: BoxDecoration(
+          color: dark,
+          borderRadius: BorderRadius.circular(25),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'TRANSFER AMOUNT',
+              style: TextStyle(
+                color: Color(0xFFB6B9B2),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
               ),
-              GestureDetector(
-                onTap: _showNumpadModal,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.dialpad_rounded, color: lime, size: 14),
-                      SizedBox(width: 4),
-                      Text(
-                        'Keypad',
-                        style: TextStyle(color: lime, fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 17),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                currencySymbol,
-                style: const TextStyle(
-                  color: lime,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: TextField(
-                  controller: _amountController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  currencySymbol,
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 40,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1.5,
+                    color: lime,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w600,
                   ),
-                  cursorColor: lime,
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    hintText: '0',
-                    hintStyle: TextStyle(
-                      color: Colors.white.withOpacity(0.3),
-                      fontSize: 40,
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: TextField(
+                    controller: _amountController,
+                    keyboardType: TextInputType.none,
+                    showCursor: false,
+                    enableInteractiveSelection: false,
+                    onTap: () => _showAmountEditorSheet(context),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 43,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -1.5,
+                      letterSpacing: -1.8,
                     ),
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
+                    decoration: const InputDecoration(
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 17),
-          Container(height: 1, color: const Color(0xFF343832)),
-          const SizedBox(height: 13),
-          const Row(
-            children: [
-              Icon(Icons.swap_horiz_rounded, color: lime, size: 17),
-              SizedBox(width: 7),
-              Text(
-                'Move funds between your buckets',
-                style: TextStyle(
-                  color: Color(0xFFCED1CA),
-                  fontSize: 11,
+              ],
+            ),
+            const SizedBox(height: 18),
+            Container(height: 1, color: const Color(0xFF343832)),
+            const SizedBox(height: 13),
+            const Row(
+              children: [
+                Icon(Icons.swap_horiz_rounded, color: lime, size: 17),
+                SizedBox(width: 7),
+                Text(
+                  'Move funds between your buckets',
+                  style: TextStyle(
+                    color: Color(0xFFCED1CA),
+                    fontSize: 11,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -665,7 +640,9 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   }) {
     final accountName = selectedAccount?.name ?? 'Select bucket';
     final color = _getCategoryColor(accountName);
-    final icon = _getCategoryIcon(accountName);
+    final fallbackIcon = _getCategoryIcon(accountName);
+    final customIcons = ref.watch(categoryIconsMapProvider).value ?? {};
+    final selectedRawIcon = selectedAccount?.categoryId != null ? customIcons[selectedAccount!.categoryId] : null;
 
     return DropdownButtonHideUnderline(
       child: DropdownButton<String>(
@@ -681,7 +658,8 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
         borderRadius: BorderRadius.circular(16),
         items: accounts.map((a) {
           final aColor = _getCategoryColor(a.name);
-          final aIcon = _getCategoryIcon(a.name);
+          final aFallbackIcon = _getCategoryIcon(a.name);
+          final aRawIcon = a.categoryId != null ? customIcons[a.categoryId] : null;
           return DropdownMenuItem<String>(
             value: a.accountId,
             child: Row(
@@ -690,10 +668,17 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                   height: 32,
                   width: 32,
                   decoration: BoxDecoration(
-                    color: aColor.withOpacity(0.24),
+                    color: aColor.withValues(alpha: 0.24),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(aIcon, color: dark, size: 16),
+                  alignment: Alignment.center,
+                  child: CategoryIconHelper.buildWidget(
+                    rawIcon: aRawIcon,
+                    categoryName: a.name,
+                    fallbackIcon: aFallbackIcon,
+                    size: 16,
+                    color: dark,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Text(
@@ -716,10 +701,17 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                   height: 43,
                   width: 43,
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.24),
+                    color: color.withValues(alpha: 0.24),
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: Icon(icon, color: dark, size: 21),
+                  alignment: Alignment.center,
+                  child: CategoryIconHelper.buildWidget(
+                    rawIcon: selectedRawIcon,
+                    categoryName: accountName,
+                    fallbackIcon: fallbackIcon,
+                    size: 21,
+                    color: dark,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -765,75 +757,6 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     );
   }
 
-  Widget _dateField() {
-    return GestureDetector(
-      onTap: _pickDate,
-      child: _InputCard(
-        label: 'TRANSFER DATE',
-        child: Row(
-          children: [
-            const Icon(
-              Icons.calendar_today_rounded,
-              size: 18,
-              color: Color(0xFF74796F),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Text(
-                _formatDate(_selectedDate),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF252923),
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: Color(0xFF858982),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _noteField() {
-    return _InputCard(
-      label: 'NOTE (OPTIONAL)',
-      child: Row(
-        children: [
-          const Icon(
-            Icons.notes_rounded,
-            size: 19,
-            color: Color(0xFF74796F),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: TextField(
-              controller: _noteController,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF252923),
-              ),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                hintText: 'Why are you moving this money?',
-                hintStyle: TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF9A9E97),
-                ),
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _balancePreview(
     TransferableEntity? sourceAccount,
     TransferableEntity? destAccount,
@@ -847,10 +770,14 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     final dName = destAccount?.name ?? 'Destination bucket';
 
     final sColor = _getCategoryColor(sName);
-    final sIcon = _getCategoryIcon(sName);
+    final sFallbackIcon = _getCategoryIcon(sName);
 
     final dColor = _getCategoryColor(dName);
-    final dIcon = _getCategoryIcon(dName);
+    final dFallbackIcon = _getCategoryIcon(dName);
+
+    final customIcons = ref.watch(categoryIconsMapProvider).value ?? {};
+    final sRawIcon = sourceAccount?.categoryId != null ? customIcons[sourceAccount!.categoryId] : null;
+    final dRawIcon = destAccount?.categoryId != null ? customIcons[destAccount!.categoryId] : null;
 
     final sBefore = _formatAmount(sourceBalance, currencySymbol);
     final sAfter = _formatAmount(sourceBalance - transferMinorUnits, currencySymbol);
@@ -885,7 +812,8 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
           ),
           const SizedBox(height: 17),
           _BalanceChangeRow(
-            icon: sIcon,
+            rawIcon: sRawIcon,
+            fallbackIcon: sFallbackIcon,
             iconColor: sColor,
             title: sName,
             before: sBefore,
@@ -896,7 +824,8 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
           const Divider(height: 1, color: Color(0xFFECEEE9)),
           const SizedBox(height: 16),
           _BalanceChangeRow(
-            icon: dIcon,
+            rawIcon: dRawIcon,
+            fallbackIcon: dFallbackIcon,
             iconColor: dColor,
             title: dName,
             before: dBefore,
@@ -1060,7 +989,8 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
 }
 
 class _BalanceChangeRow extends StatelessWidget {
-  final IconData icon;
+  final String? rawIcon;
+  final IconData fallbackIcon;
   final Color iconColor;
   final String title;
   final String before;
@@ -1068,7 +998,8 @@ class _BalanceChangeRow extends StatelessWidget {
   final String after;
 
   const _BalanceChangeRow({
-    required this.icon,
+    this.rawIcon,
+    required this.fallbackIcon,
     required this.iconColor,
     required this.title,
     required this.before,
@@ -1085,10 +1016,17 @@ class _BalanceChangeRow extends StatelessWidget {
           height: 37,
           width: 37,
           decoration: BoxDecoration(
-            color: iconColor.withOpacity(0.24),
+            color: iconColor.withValues(alpha: 0.24),
             borderRadius: BorderRadius.circular(11),
           ),
-          child: Icon(icon, size: 18, color: const Color(0xFF252923)),
+          alignment: Alignment.center,
+          child: CategoryIconHelper.buildWidget(
+            rawIcon: rawIcon,
+            categoryName: title,
+            fallbackIcon: fallbackIcon,
+            size: 18,
+            color: const Color(0xFF252923),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(

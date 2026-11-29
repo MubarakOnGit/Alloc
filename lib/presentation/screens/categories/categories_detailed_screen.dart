@@ -3,17 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/database/database.dart';
+import '../../components/category_icon_picker.dart';
 import '../../providers/category_providers.dart';
 import '../../providers/dashboard_providers.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/service_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/transaction_providers.dart';
-import '../dashboard/dashboard_screen.dart';
 import '../dashboard/portfolio_pie_chart.dart';
-import '../goals/goals_screen.dart';
-import '../settings/settings_screen.dart';
-import '../transactions/transactions_screen.dart';
+import '../main_shell.dart';
 import 'bucket_detail_screen.dart';
 
 class CategoriesDetailedScreen extends ConsumerStatefulWidget {
@@ -28,6 +26,56 @@ class CategoriesDetailedScreen extends ConsumerStatefulWidget {
 
   static Route<void> route() =>
       MaterialPageRoute(builder: (_) => const CategoriesDetailedScreen());
+
+  static Future<bool> showAllocationModal(BuildContext context, WidgetRef ref) async {
+    final db = ref.read(databaseProvider);
+    final configs = await db.select(db.allocationConfigs).get();
+    final rules = await db.select(db.allocationRules).get();
+
+    final allocations = <String, Map<String, int>>{};
+    final configIds = <String?, String>{};
+
+    for (final config in configs) {
+      configIds[config.parentCategoryId] = config.id;
+      allocations[config.id] = {};
+    }
+
+    for (final rule in rules) {
+      if (allocations.containsKey(rule.configId)) {
+        allocations[rule.configId]![rule.categoryId] = rule.percentageBasisPoints;
+      }
+    }
+
+    if (!context.mounted) return false;
+
+    bool saved = false;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => AllocationEditorSheet(
+        allocations: allocations,
+        configIds: configIds,
+        onSave: (newAllocations) async {
+          for (final entry in newAllocations.entries) {
+            if (entry.value.values.fold(0, (s, v) => s + v) == 10000) {
+              await ref
+                  .read(configurationServiceProvider)
+                  .updateAllocations(entry.key, entry.value);
+            }
+          }
+          ref.invalidate(categoryAllocationsProvider(null));
+          ref.invalidate(dashboardStateProvider);
+          ref.invalidate(allocationBreakdownProvider);
+          ref.invalidate(categoryTreeProvider);
+          saved = true;
+        },
+      ),
+    );
+
+    return saved;
+  }
 
   @override
   ConsumerState<CategoriesDetailedScreen> createState() =>
@@ -52,7 +100,7 @@ class _CategoriesDetailedScreenState
 
   static const Map<String, (IconData, Color, String)> _bucketMetadata = {
     'necessary': (Icons.home_rounded, Color(0xFFB9F36B), 'Everyday essentials'),
-    'savings': (Icons.savings_rounded, Color(0xFF9DC5FF), 'Future you will thank you'),
+    'savings': (Icons.account_balance_wallet_rounded, Color(0xFF9DC5FF), 'Future you will thank you'),
     'backup': (Icons.shield_rounded, Color(0xFFFFC58A), 'Your safety net'),
     'giving': (Icons.favorite_rounded, Color(0xFFE6A9C5), 'Make a difference'),
     'lifestyle': (Icons.spa_rounded, Color(0xFFC3B3FF), 'Enjoy the little things'),
@@ -112,16 +160,22 @@ class _CategoriesDetailedScreenState
 
   (IconData, Color, String) _getMetadataForCategory(String name, int index) {
     final key = name.toLowerCase().trim();
+    String subtitle = 'Custom category bucket';
     if (_bucketMetadata.containsKey(key)) {
-      return _bucketMetadata[key]!;
-    }
-    for (final entry in _bucketMetadata.entries) {
-      if (key.contains(entry.key)) {
-        return entry.value;
+      subtitle = _bucketMetadata[key]!.$3;
+    } else {
+      for (final entry in _bucketMetadata.entries) {
+        if (key.contains(entry.key)) {
+          subtitle = entry.value.$3;
+          break;
+        }
       }
     }
-    final color = _fallbackPalette[index % _fallbackPalette.length];
-    return (Icons.account_balance_wallet_outlined, color, 'Custom category bucket');
+    return (
+      CategoryIconHelper.getFallbackIcon(name),
+      CategoryIconHelper.getCategoryColor(name, index),
+      subtitle,
+    );
   }
 
   String _formatCurrency(int minorUnits, String symbol) {
@@ -176,34 +230,20 @@ class _CategoriesDetailedScreenState
   Widget _buildHeader(BuildContext context) {
     return Row(
       children: [
-        Container(
-          height: 38,
-          width: 38,
-          decoration: BoxDecoration(
-            color: dark,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(
-            Icons.all_inclusive_rounded,
-            color: lime,
-            size: 23,
-          ),
-        ),
-        const SizedBox(width: 10),
         const Text(
           'alloc',
           style: TextStyle(
-            fontSize: 23,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1.2,
+            fontSize: 29,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -1.7,
             color: dark,
           ),
         ),
         const Text(
           '.',
           style: TextStyle(
-            fontSize: 23,
-            fontWeight: FontWeight.w800,
+            fontSize: 29,
+            fontWeight: FontWeight.w900,
             color: Color(0xFF79B93B),
           ),
         ),
@@ -211,11 +251,6 @@ class _CategoriesDetailedScreenState
         _buildHeaderButton(
           icon: Icons.tune_rounded,
           onTap: () => _showAllocationManagerModal(context),
-        ),
-        const SizedBox(width: 9),
-        _buildHeaderButton(
-          icon: Icons.more_horiz_rounded,
-          onTap: () => _showMoreOptionsMenu(context),
         ),
       ],
     );
@@ -274,9 +309,11 @@ class _CategoriesDetailedScreenState
     // Total income for month is preferred; fallback to current internal balance
     final totalBase = summary.totalIncome > 0 ? summary.totalIncome : totalBalance;
 
-    final rootConfigId = _configIds[null];
-    final rootRules = _allocations[rootConfigId] ?? {};
-    final totalBp = rootRules.values.fold(0, (s, v) => s + v);
+    final breakdown = ref.watch(allocationBreakdownProvider).value ?? [];
+    final rootRules = {for (final s in breakdown) s.categoryId: s.basisPoints};
+    final totalBp = rootRules.isNotEmpty
+        ? rootRules.values.fold(0, (s, v) => s + v)
+        : (_allocations[_configIds[null]]?.values.fold(0, (s, v) => s + v) ?? 0);
     final allocatedPercentStr = totalBp > 0 ? '${(totalBp / 100).toStringAsFixed(0)}%' : '100%';
     final bucketsCount = rootRules.isNotEmpty ? rootRules.length : (dashboardAsync.value?.categoryBalances.length ?? 0);
     final bucketsCountStr = bucketsCount < 10 ? '0$bucketsCount' : '$bucketsCount';
@@ -446,8 +483,8 @@ class _CategoriesDetailedScreenState
           ];
         }
 
-        final rootConfigId = _configIds[null];
-        final rootRules = _allocations[rootConfigId] ?? {};
+        final breakdown = ref.watch(allocationBreakdownProvider).value ?? [];
+        final rootRules = {for (final s in breakdown) s.categoryId: s.basisPoints};
         final totalBase = summary.totalIncome > 0
             ? summary.totalIncome
             : (dashboardAsync.value?.totalBalance ?? 0);
@@ -459,13 +496,14 @@ class _CategoriesDetailedScreenState
           }
         }
         final spentMap = spendingAsync.value ?? {};
+        final customIcons = ref.watch(categoryIconsMapProvider).value ?? {};
 
         return List.generate(nodes.length, (index) {
           final node = nodes[index];
           final cat = node.entity.category;
           final (icon, color, subtitle) = _getMetadataForCategory(cat.name, index);
 
-          final bp = rootRules[cat.id] ?? (10000 ~/ nodes.length);
+          final bp = rootRules[cat.id] ?? (_allocations[_configIds[null]]?[cat.id] ?? (10000 ~/ nodes.length));
           final percentageStr = '${(bp / 100).toStringAsFixed(0)}%';
 
           final allocatedMinor = (totalBase * bp) ~/ 10000;
@@ -481,22 +519,31 @@ class _CategoriesDetailedScreenState
             child: _buildBucketCard(
               name: cat.name,
               subtitle: subtitle,
+              subcategoriesCount: node.children.length,
               percentage: percentageStr,
               allocated: _formatCurrency(allocatedMinor, currencySymbol),
               spent: _formatCurrency(spentMinor, currencySymbol),
               remaining: _formatCurrency(balanceMinor, currencySymbol),
               progress: progress,
               icon: icon,
+              rawIcon: customIcons[cat.id],
               color: color,
-              onTap: () => Navigator.of(context).push(
-                BucketDetailScreen.route(
-                  node: node,
-                  color: color,
-                  icon: icon,
-                  subtitle: subtitle,
-                  percentageBasisPoints: bp,
-                ),
-              ),
+              onTap: () async {
+                await Navigator.of(context).push(
+                  BucketDetailScreen.route(
+                    node: node,
+                    color: color,
+                    icon: icon,
+                    subtitle: subtitle,
+                    percentageBasisPoints: bp,
+                  ),
+                );
+                // Refresh rules and tree upon returning
+                await _loadCurrentRules();
+                ref.invalidate(categoryIconsMapProvider);
+                ref.invalidate(categoryTreeProvider);
+                ref.invalidate(dashboardStateProvider);
+              },
             ),
           );
         });
@@ -519,12 +566,14 @@ class _CategoriesDetailedScreenState
   Widget _buildBucketCard({
     required String name,
     required String subtitle,
+    int subcategoriesCount = 0,
     required String percentage,
     required String allocated,
     required String spent,
     required String remaining,
     required double progress,
     required IconData icon,
+    String? rawIcon,
     required Color color,
     required VoidCallback onTap,
   }) {
@@ -560,20 +609,66 @@ class _CategoriesDetailedScreenState
                         color: color.withValues(alpha: 0.22),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Icon(icon, color: const Color(0xFF252923), size: 21),
+                      child: Center(
+                        child: CategoryIconHelper.buildWidget(
+                          rawIcon: rawIcon,
+                          categoryName: name,
+                          fallbackIcon: icon,
+                          size: 21,
+                          color: const Color(0xFF252923),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            name,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF171A16),
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  name,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF171A16),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (subcategoriesCount > 0) ...[
+                                const SizedBox(width: 7),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF1F3EE),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: const Color(0xFFE4E6DF)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.account_tree_outlined,
+                                        size: 10,
+                                        color: muted,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '$subcategoriesCount ${subcategoriesCount == 1 ? 'sub' : 'subs'}',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: dark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                           const SizedBox(height: 3),
                           Text(
@@ -582,6 +677,8 @@ class _CategoriesDetailedScreenState
                               fontSize: 11,
                               color: Color(0xFF858982),
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -721,34 +818,16 @@ class _CategoriesDetailedScreenState
                 icon: Icons.home_outlined,
                 label: 'Home',
                 active: false,
-                onTap: () {
-                  if (widget.onNavigateTo != null) {
-                    widget.onNavigateTo!(0);
-                  } else if (Navigator.canPop(context)) {
-                    Navigator.pop(context);
-                  } else {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                    );
-                  }
-                },
+                onTap: () => MainShell.switchToTab(context, 0, onNavigateTo: widget.onNavigateTo),
               ),
               _buildNavItem(
                 icon: Icons.receipt_long_outlined,
                 label: 'Activity',
                 active: false,
-                onTap: () {
-                  if (widget.onNavigateTo != null) {
-                    widget.onNavigateTo!(1);
-                  } else {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (_) => const TransactionsScreen()),
-                    );
-                  }
-                },
+                onTap: () => MainShell.switchToTab(context, 1, onNavigateTo: widget.onNavigateTo),
               ),
               _buildNavItem(
-                icon: Icons.account_balance_wallet_rounded,
+                icon: Icons.pie_chart_rounded,
                 label: 'Buckets',
                 active: true,
                 onTap: () {},
@@ -757,27 +836,13 @@ class _CategoriesDetailedScreenState
                 icon: Icons.flag_outlined,
                 label: 'Goals',
                 active: false,
-                onTap: () {
-                  if (widget.onNavigateTo != null) {
-                    widget.onNavigateTo!(2);
-                  } else {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const GoalsScreen()),
-                    );
-                  }
-                },
+                onTap: () => MainShell.switchToTab(context, 3, onNavigateTo: widget.onNavigateTo),
               ),
               _buildNavItem(
                 icon: Icons.person_outline_rounded,
                 label: 'Profile',
                 active: false,
-                onTap: () {
-                  if (widget.onNavigateTo != null) {
-                    widget.onNavigateTo!(4);
-                  } else {
-                    Navigator.of(context).push(SettingsScreen.route());
-                  }
-                },
+                onTap: () => MainShell.switchToTab(context, 4, onNavigateTo: widget.onNavigateTo),
               ),
             ],
           ),
@@ -830,114 +895,153 @@ class _CategoriesDetailedScreenState
 
   void _showAddBucketDialog(BuildContext context) {
     final controller = TextEditingController();
+    String? selectedIcon;
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
-          'Create a new bucket',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: dark),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: const TextStyle(fontWeight: FontWeight.w600, color: dark),
-          decoration: InputDecoration(
-            hintText: 'Bucket name (e.g. Travel)',
-            hintStyle: const TextStyle(color: muted, fontSize: 14),
-            filled: true,
-            fillColor: bg,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide.none,
-            ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: const Text(
+            'Create a new bucket',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: dark),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: dark,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            ),
-            onPressed: () async {
-              final text = controller.text.trim();
-              if (text.isEmpty) return;
-              Navigator.pop(ctx);
-              try {
-                await ref.read(configurationServiceProvider).addCategory(text);
-                ref.invalidate(categoryTreeProvider);
-                ref.invalidate(dashboardStateProvider);
-                await _loadCurrentRules();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Bucket "$text" created successfully!'),
-                      behavior: SnackBarBehavior.floating,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: () async {
+                      final picked = await CategoryIconPickerSheet.show(
+                        context,
+                        initialIcon: selectedIcon,
+                      );
+                      if (picked != null) {
+                        setDialogState(() => selectedIcon = picked);
+                      }
+                    },
+                    child: Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF2F4EF),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFECEEE9)),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CategoryIconHelper.buildWidget(
+                            rawIcon: selectedIcon,
+                            categoryName: controller.text,
+                            fallbackIcon: Icons.add_rounded,
+                            size: 24,
+                            color: dark,
+                          ),
+                          Positioned(
+                            right: 2,
+                            bottom: 2,
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                color: dark,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.edit, size: 8, color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent),
-                  );
-                }
-              }
-            },
-            child: const Text('Create', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: controller,
+                      autofocus: true,
+                      style: const TextStyle(fontWeight: FontWeight.w600, color: dark),
+                      decoration: InputDecoration(
+                        hintText: 'Bucket name (e.g. Travel)',
+                        hintStyle: const TextStyle(color: muted, fontSize: 14),
+                        filled: true,
+                        fillColor: bg,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Tap the icon to pick an Apple emoji or icon',
+                style: TextStyle(fontSize: 11, color: muted),
+              ),
+            ],
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel', style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: dark,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              ),
+              onPressed: () async {
+                final text = controller.text.trim();
+                if (text.isEmpty) return;
+                Navigator.pop(ctx);
+                try {
+                  await ref.read(configurationServiceProvider).addCategory(text, icon: selectedIcon);
+                  ref.invalidate(categoryIconsMapProvider);
+                  ref.invalidate(categoryTreeProvider);
+                  ref.invalidate(dashboardStateProvider);
+                  await _loadCurrentRules();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Bucket "$text" created successfully!'),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent),
+                    );
+                  }
+                }
+              },
+              child: const Text('Create', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  void _showAllocationManagerModal(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AllocationEditorSheet(
-        allocations: _allocations,
-        configIds: _configIds,
-        onSave: (newAllocations) async {
-          setState(() => _isSaving = true);
-          try {
-            for (final entry in newAllocations.entries) {
-              if (entry.value.values.fold(0, (s, v) => s + v) == 10000) {
-                await ref
-                    .read(configurationServiceProvider)
-                    .updateAllocations(entry.key, entry.value);
-              }
-            }
-            ref.invalidate(dashboardStateProvider);
-            ref.invalidate(allocationBreakdownProvider);
-            await _loadCurrentRules();
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Allocation rules updated successfully!'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            }
-          } catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Failed to update: $e'), backgroundColor: Colors.redAccent),
-              );
-            }
-          } finally {
-            if (mounted) setState(() => _isSaving = false);
-          }
-        },
-      ),
-    );
+  Future<void> _showAllocationManagerModal(BuildContext context) async {
+    final saved = await CategoriesDetailedScreen.showAllocationModal(context, ref);
+    if (saved) {
+      await _loadCurrentRules();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Allocation rules updated successfully!'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   void _showPieBreakdownModal(BuildContext context) {
@@ -991,8 +1095,9 @@ class _CategoriesDetailedScreenState
     CategoryTreeNode node,
     Color color,
     IconData icon,
-    String currencySymbol,
-  ) {
+    String currencySymbol, {
+    String? rawIcon,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1031,7 +1136,14 @@ class _CategoriesDetailedScreenState
                       color: color.withValues(alpha: 0.22),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(icon, color: const Color(0xFF252923), size: 22),
+                    alignment: Alignment.center,
+                    child: CategoryIconHelper.buildWidget(
+                      rawIcon: rawIcon,
+                      categoryName: cat.name,
+                      fallbackIcon: icon,
+                      size: 22,
+                      color: const Color(0xFF252923),
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -1217,22 +1329,23 @@ class _CategoriesDetailedScreenState
 
 // ─── Modal Sheet for Dragging & Updating Allocation Percentages ───────────────
 
-class _AllocationEditorSheet extends StatefulWidget {
+class AllocationEditorSheet extends StatefulWidget {
   final Map<String, Map<String, int>> allocations;
   final Map<String?, String> configIds;
   final Future<void> Function(Map<String, Map<String, int>>) onSave;
 
-  const _AllocationEditorSheet({
+  const AllocationEditorSheet({
+    super.key,
     required this.allocations,
     required this.configIds,
     required this.onSave,
   });
 
   @override
-  State<_AllocationEditorSheet> createState() => _AllocationEditorSheetState();
+  State<AllocationEditorSheet> createState() => _AllocationEditorSheetState();
 }
 
-class _AllocationEditorSheetState extends State<_AllocationEditorSheet> {
+class _AllocationEditorSheetState extends State<AllocationEditorSheet> {
   static const Color dark = Color(0xFF101110);
   static const Color lime = Color(0xFFB9F36B);
 
@@ -1330,17 +1443,40 @@ class _AllocationEditorSheetState extends State<_AllocationEditorSheet> {
                   builder: (ctx, ref, _) {
                     final categories = ref.watch(allCategoriesWithAccountsProvider).value ?? [];
                     final catName = categories.where((c) => c.category.id == catId).firstOrNull?.category.name ?? catId;
+                    final customIcons = ref.watch(categoryIconsMapProvider).value ?? {};
+                    final rawIcon = customIcons[catId];
+                    final fallbackIcon = CategoryIconHelper.getFallbackIcon(catName);
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Text(
-                              catName,
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: dark),
+                            Container(
+                              height: 28,
+                              width: 28,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF2F4EE),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              alignment: Alignment.center,
+                              child: CategoryIconHelper.buildWidget(
+                                rawIcon: rawIcon,
+                                categoryName: catName,
+                                fallbackIcon: fallbackIcon,
+                                size: 16,
+                                color: dark,
+                              ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                catName,
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: dark),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                             Text(
                               '${pct.toStringAsFixed(0)}%',
                               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: dark),
